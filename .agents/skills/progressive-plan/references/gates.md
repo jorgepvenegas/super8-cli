@@ -50,6 +50,7 @@ Run the closeout at the end of every implementation session, and always before a
 
 - Re-read `master.md` and the phase plan.
 - Cover every phase acceptance criterion and every master definition-of-done item this phase advances.
+- Write `Result` as one plain sentence for the human page, and `Proof` as the command or observation that shows it works.
 - Evidence is a command and result, a test name, or `path:line`. "Looks correct" is not evidence.
 - Run the phase verification, the master's standards commands, and the available definition-of-done commands.
 - Record discoveries with a type, `Affects`, action, and status.

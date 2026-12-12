@@ -121,19 +121,7 @@ flowchart LR
 
 Add a preview path that uses the parser and skips the writer.
 
-## 2. Master traceability
-
-| Master item | How this phase advances it | Phase criterion |
-|---|---|---|
-| D1 | Adds the preview behavior | A1 |
-
-## Prior discoveries applied
-
-| Ledger | Discovery | Effect on this phase |
-|---|---|---|
-| L1 | The writer commits per row | S1 calls the parser only |
-
-## 3. Scope
+## 2. Scope
 
 In scope:
 - `--dry-run` preview.
@@ -141,13 +129,23 @@ In scope:
 Out of scope:
 - CSV export.
 
-## 4. Entry conditions
+## 3. Phase acceptance criteria
+
+- [x] A1 — A dry run prints the count and writes nothing — verify: `pytest tests/test_import.py -k dry_run`
+
+## 4. Risks and unknowns
+
+| Risk | Likelihood | Impact | Mitigation or check |
+|---|---|---|---|
+| Preview drifts from the writer | medium | medium | Share the parser and test both paths |
+
+## 5. Entry conditions
 
 - [x] Import tests pass — verify: `pytest tests/test_import.py`
 - [x] Phase plan revalidated against current master version
 - [x] User approved this phase plan — verify: `Approved by` is set
 
-## 5. Steps
+## 6. Steps
 
 ### S1 — Add the preview path
 
@@ -161,11 +159,19 @@ Out of scope:
 - Verification: `pytest tests/test_import.py -k dry_run` — expected: 1 passed
 - Rollback: remove the branch.
 
-## 6. Phase acceptance criteria
+## 7. Master traceability
 
-- [x] A1 — A dry run prints the count and writes nothing — verify: `pytest tests/test_import.py -k dry_run`
+| Master item | How this phase advances it | Phase criterion |
+|---|---|---|
+| D1 | Adds the preview behavior | A1 |
 
-## 7. Code standards check
+## 8. Prior discoveries applied
+
+| Ledger | Discovery | Effect on this phase |
+|---|---|---|
+| L1 | The writer commits per row | S1 calls the parser only |
+
+## 9. Code standards check
 
 - [x] The diff is the smallest change that meets the acceptance criteria
 - [x] Existing helpers are reused where they fit
@@ -173,20 +179,16 @@ Out of scope:
 - [x] Tests assert observable behavior
 - [x] Master standards commands pass: `ruff format --check .`, `ruff check .`, `mypy .`, `pytest`
 
-## 8. Risks and unknowns
-
-| Risk | Likelihood | Impact | Mitigation or check |
-|---|---|---|---|
-| Preview drifts from the writer | medium | medium | Share the parser and test both paths |
-
-## 9. Deviations and working notes
+## 10. Deviations and working notes
 
 None.
 
-## 10. Closeout
+## 11. Closeout
 
 - Date: 2026-11-14
 - Session: dry-run
+- Result: A dry run prints the count and writes nothing.
+- Proof: `pytest tests/test_import.py -k dry_run` — 1 passed
 - Verdict: addressed
 - Steps complete: S1
 - Verification run: `pytest tests/test_import.py -k dry_run` — 1 passed
@@ -200,4 +202,5 @@ None.
 **Master updates written:** v2, L1, closeout history
 **Next-phase updates written:** none
 **Remaining work and handoff:** none
+
 ```

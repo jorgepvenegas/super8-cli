@@ -32,6 +32,8 @@
 - **Uncommitted closeout** — marking a phase done with no commit, no recorded hash, or no `Implemented by`/`Implemented at`.
 - **Stale plans** — a master version bump that leaves a `ready` or `in_progress` phase validated against an older version.
 - **Stale resume brief** — a brief that names a different current phase than the phase map.
+- **Stale progress page** — editing `master.md` or a phase plan without running `digest`; `check` warns when `progress.md` shows an older master version.
+- **Missing human result** — a closeout without `Result` or `Proof`; `progress.md` falls back to the phase outcome and loses the plain-language summary.
 - **Branch mismatch** — implementing on the default branch while the master records `plan/<slug>`.
 - **PR without consent** — pushing a branch or opening a draft PR before the user explicitly agrees.
 - **Stale review plan** — asking for approval before committing the plan and pushing it to the open draft PR, so the reviewer sees an older version.

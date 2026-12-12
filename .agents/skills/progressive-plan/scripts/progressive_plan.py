@@ -14,6 +14,7 @@ Commands:
     add-decision <plan-dir> <decision> --reason text [--affects all]
     discoveries <plan-dir> <phase>
     scope <plan-dir> <phase> [--base REF] [--strict] [--json]
+    digest <plan-dir> [--stdout]
     report <plan-dir> [--json]
     archive <plan-dir> [--dest ARCHIVE_ROOT]
     condense <plan-dir> [--base REF] [--branch NAME] [--plans keep|drop]
@@ -45,6 +46,8 @@ from planlib import (
     build_status,
     bump_int_field,
     bump_master_version,
+    closeout_proof,
+    closeout_result,
     closeout_rows,
     closeout_verdict,
     commit_date,
@@ -71,6 +74,7 @@ from planlib import (
     placeholder_findings,
     read_text,
     require_master_version,
+    render_digest,
     render_report,
     render_status_text,
     section,
@@ -80,6 +84,7 @@ from planlib import (
     stale_phase_ids,
     validate_plan,
     working_tree,
+    write_digest,
     write_text,
 )
 
@@ -110,6 +115,13 @@ def _warn_stale_phases(master: str) -> None:
             "warning: master version bumped; revalidate these phases: "
             + ", ".join(stale)
         )
+
+
+def _refresh_digest(plan_dir: Path) -> None:
+    try:
+        write_digest(plan_dir)
+    except Exception as exc:  # keep the lifecycle command usable
+        print(f"warning: could not refresh progress.md: {exc}", file=sys.stderr)
 
 
 def _section_bounds(
@@ -306,6 +318,7 @@ def cmd_new(args: argparse.Namespace) -> None:
         BRANCH=f"plan/{slug}",
     )
     write_text(plan_dir / "master.md", master)
+    _refresh_digest(plan_dir)
     print(f"created {plan_dir}/master.md")
     repo = git_root(plan_dir)
     if repo is not None:
@@ -380,6 +393,7 @@ def cmd_add_phase(args: argparse.Namespace) -> None:
     master = _insert_table_row(master, "Phase map", row, r"P\d+")
     updates[master_file] = master
     _commit_updates(updates, plan_dir, only_phase=phase_id)
+    _refresh_digest(plan_dir)
     if args.outline:
         print(f"added outline {phase_id} to {master_file}")
         print(f"next: python3 {Path(__file__)} write-plan {plan_dir} {phase_id}")
@@ -429,6 +443,7 @@ def cmd_write_plan(args: argparse.Namespace) -> None:
         plan_dir,
         only_phase=row["id"],
     )
+    _refresh_digest(plan_dir)
     print(f"created {plan_file}")
     print(f"next: fill the plan, run check, then approve {row['id']}")
 
@@ -509,6 +524,7 @@ def cmd_approve(args: argparse.Namespace) -> None:
         plan_dir,
         only_phase=args.phase,
     )
+    _refresh_digest(plan_dir)
     print(f"approved {args.phase} by {approved_by} on {args.when}")
     print(f"phase plan: {plan_file}")
     print(f"master: {plan_dir / 'master.md'}")
@@ -541,6 +557,7 @@ def cmd_reopen(args: argparse.Namespace) -> None:
         plan_dir,
         only_phase=args.phase,
     )
+    _refresh_digest(plan_dir)
     print(f"reopened {args.phase} for refinement")
     print(f"phase plan: {plan_file}")
 
@@ -601,6 +618,7 @@ def cmd_record_commit(args: argparse.Namespace) -> None:
             "commit recorded in the phase plan only"
         )
 
+    _refresh_digest(plan_dir)
     print(f"recorded commit {commit_hash} for {args.phase}")
     print(f"phase plan: {plan_file}")
     if updated:
@@ -668,6 +686,12 @@ def cmd_close(args: argparse.Namespace) -> None:
     verdict = closeout_verdict(plan_text) or ""
     if verdict != "addressed":
         fail(f"phase {args.phase} verdict is '{verdict or 'missing'}'; close requires addressed")
+    if is_pending(closeout_result(plan_text)) or is_pending(closeout_proof(plan_text)):
+        print(
+            "warning: closeout has no Result or Proof; progress.md will use "
+            "the phase outcome and skip the proof line",
+            file=sys.stderr,
+        )
     met = [
         item["criterion"]
         for item in closeout_rows(plan_text)
@@ -696,6 +720,7 @@ def cmd_close(args: argparse.Namespace) -> None:
     _commit_updates(
         {plan_file: plan_text, plan_dir / "master.md": master}, plan_dir
     )
+    _refresh_digest(plan_dir)
     print(f"closed {args.phase} with verdict {verdict}")
     print(f"phase plan: {plan_file}")
     print(f"commit: {commit_hash}")
@@ -732,6 +757,7 @@ def cmd_archive(args: argparse.Namespace) -> None:
     master = read_text(target / "master.md")
     master = set_field(master, "Plan directory", f"`{display}`")
     write_text(target / "master.md", master)
+    _refresh_digest(target)
     print(f"archived {plan_dir} -> {target}")
     print("next: commit the move and push if a draft PR is open")
 
@@ -1269,6 +1295,7 @@ def cmd_add_discovery(args: argparse.Namespace) -> None:
     if not args.no_bump:
         master, _ = bump_master_version(master)
     write_text(master_file, master)
+    _refresh_digest(plan_dir)
     print(f"added {entry_id} to {master_file}")
     if not args.no_bump:
         _warn_stale_phases(master)
@@ -1298,6 +1325,7 @@ def cmd_add_decision(args: argparse.Namespace) -> None:
     master = _insert_table_row(master, "Cross-phase decisions", row, r"C\d+")
     master, _ = bump_master_version(master)
     write_text(master_file, master)
+    _refresh_digest(plan_dir)
     print(f"added {decision_id} to {master_file}")
     _warn_stale_phases(master)
 
@@ -1405,6 +1433,18 @@ def cmd_scope(args: argparse.Namespace) -> None:
             print("warning: no phase files parsed; add `Files:` entries to each step")
     if args.strict and out_of_scope:
         raise SystemExit(1)
+
+
+def cmd_digest(args: argparse.Namespace) -> None:
+    plan_dir = Path(args.plan_dir)
+    text = render_digest(plan_dir)
+    if args.stdout:
+        print(text, end="")
+        return
+    target = write_digest(plan_dir)
+    if target is None:
+        fail(f"{plan_dir / 'master.md'} does not exist")
+    print(f"wrote {target}")
 
 
 def cmd_report(args: argparse.Namespace) -> None:
@@ -1525,6 +1565,15 @@ def main() -> None:
     scope.add_argument("--strict", action="store_true")
     scope.add_argument("--json", action="store_true")
     scope.set_defaults(func=cmd_scope)
+
+    digest = sub.add_parser(
+        "digest", help="write the one-page human progress view (progress.md)"
+    )
+    digest.add_argument("plan_dir")
+    digest.add_argument(
+        "--stdout", action="store_true", help="print the page instead of writing it"
+    )
+    digest.set_defaults(func=cmd_digest)
 
     report = sub.add_parser("report", help="print a plan or PR report")
     report.add_argument("plan_dir")

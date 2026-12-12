@@ -191,6 +191,23 @@ def closeout_verdict(plan_text: str) -> str | None:
     return match.group(1).strip().lower() if match else None
 
 
+def closeout_value(plan_text: str, name: str) -> str | None:
+    match = re.search(
+        r"^-\s*" + re.escape(name) + r":\s*(.+)$",
+        section(plan_text, "Closeout"),
+        re.MULTILINE,
+    )
+    return match.group(1).strip() if match else None
+
+
+def closeout_result(plan_text: str) -> str | None:
+    return closeout_value(plan_text, "Result")
+
+
+def closeout_proof(plan_text: str) -> str | None:
+    return closeout_value(plan_text, "Proof")
+
+
 def identifier_number(value: str) -> int:
     digits = re.sub(r"\D", "", value)
     return int(digits) if digits else 0
@@ -274,6 +291,15 @@ def decision_rows(master_text: str) -> list[dict[str, Any]]:
         r"^\|\s*C\d+\s*\|",
         ("id", "date", "decision", "reason", "affects"),
         keep_raw=True,
+    )
+
+
+def risk_rows(master_text: str) -> list[dict[str, Any]]:
+    return _table_rows(
+        master_text,
+        "Open questions",
+        r"^\|\s*R\d+\s*\|",
+        ("id", "risk", "owner", "needed_by", "status"),
     )
 
 
@@ -644,6 +670,14 @@ def _validate_phase_map(
             phase_ids.add(phase_id)
         if row["status"] not in VALID_STATUSES:
             errors.append(f"master: {phase_id} has invalid status '{row['status']}'")
+        if (
+            row["status"] in {"planned", "ready", "in_progress", "blocked", "needs_replan"}
+            and len(row["outcome"]) > 160
+        ):
+            warnings.append(
+                f"master: {phase_id} outcome is {len(row['outcome'])} chars; "
+                "keep the phase map outcome to one line (160 chars or fewer)"
+            )
 
     return rows, phase_ids
 
@@ -1278,6 +1312,14 @@ def validate_plan(
     )
     _validate_master_completion(master_status, rows, dod, errors)
     _validate_final_closeout(rows, dod, phase_plan_files, errors)
+    digest_file = plan_dir / "progress.md"
+    if digest_file.exists() and version is not None:
+        digest_match = re.search(r"master v(\d+)", read_text(digest_file))
+        if digest_match and int(digest_match.group(1)) != version:
+            warnings.append(
+                f"progress.md shows master v{digest_match.group(1)}, "
+                f"plan is v{version}; run digest {plan_dir}"
+            )
 
     if strict and warnings:
         errors.extend(f"warning treated as error: {warning}" for warning in warnings)
@@ -1653,6 +1695,193 @@ def render_status_text(status: dict[str, Any]) -> str:
         lines.append(f"  warning: {warning}")
     lines.append(f"Next action: {status['next_action']}")
     return "\n".join(lines)
+
+
+_DIGEST_LABELS = {
+    "done": "Done",
+    "in_progress": "Now",
+    "ready": "Ready",
+    "planned": "Planned",
+    "blocked": "Blocked",
+    "needs_replan": "Replan",
+    "superseded": "Superseded",
+}
+
+
+def _one_line(text: str, limit: int = 180) -> str:
+    clean = " ".join((text or "").split())
+    if not clean:
+        return ""
+    match = re.match(r"^(.+?[.!?])(?:\s|$)", clean)
+    line = match.group(1) if match else clean
+    if len(line) > limit:
+        line = line[:limit].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return line
+
+
+def _usable(value: str | None) -> bool:
+    return (
+        bool(value and value.strip())
+        and not is_pending(value)
+        and not placeholder_findings(value)
+    )
+
+
+def _phase_digest_text(plan_dir: Path, row: dict[str, Any]) -> str:
+    plan_file = phase_plan_path(plan_dir, row)
+    plan_text = read_text(plan_file) if plan_file.exists() else ""
+    if row["status"] == "done" and plan_text:
+        result = closeout_result(plan_text)
+        if _usable(result):
+            return _one_line(result)
+    if row["status"] in {"done", "in_progress"} and plan_text:
+        objective = section(plan_text, "Phase objective").strip()
+        if _usable(objective):
+            return _one_line(objective)
+    text = _one_line(str(row.get("outcome", "")))
+    return "" if is_pending(text) else text
+
+
+def render_digest(plan_dir: Path) -> str:
+    """Render the one-page human view of a plan."""
+    plan_dir = Path(plan_dir)
+    master_file = plan_dir / "master.md"
+    if not master_file.exists():
+        return f"# Progress\n\n`{master_file}` does not exist.\n"
+
+    master = read_text(master_file)
+    status = build_status(plan_dir)
+    rows = status.get("phases", [])
+    title = status.get("title") or plan_dir.name
+    version = status.get("master_version")
+    master_status = status.get("master_status") or "unknown"
+    done = sum(1 for row in rows if row["status"] == "done")
+    updated = field(master, "Last updated")
+
+    summary = [f"master v{version}" if version is not None else "master version unknown"]
+    summary.append(master_status)
+    summary.append(f"{done}/{len(rows)} phases done" if rows else "no phases yet")
+    prefix = f"Updated {updated} · " if _usable(updated) else ""
+    lines = [
+        f"# {title} — progress",
+        "",
+        "> Generated from `master.md` and the phase plans. Do not edit by hand.",
+        "",
+        prefix + " · ".join(summary),
+    ]
+
+    objective = section(master, "Objective").strip()
+    if _usable(objective):
+        lines.extend(["", "## What this is", "", objective])
+
+    if rows:
+        lines.extend(["", "## Where it stands", ""])
+        for row in rows:
+            label = _DIGEST_LABELS.get(row["status"], row["status"] or "Unknown")
+            text = _phase_digest_text(plan_dir, row)
+            entry = f"- **{label} — {row['id']} {row['name']}**"
+            if text:
+                entry += f": {text}"
+            lines.append(entry)
+
+    needs: list[str] = []
+    if status.get("errors"):
+        needs.append(f"Fix the plan check first: {status['errors'][0]}")
+    else:
+        brief = section(master, "Resume brief").strip()
+        brief_action = field(brief, "Next action")
+        next_action = (
+            brief_action if _usable(brief_action) else status.get("next_action") or ""
+        )
+        if _usable(next_action):
+            needs.append(next_action)
+    open_decisions = field(master, "Open decisions")
+    if _usable(open_decisions):
+        needs.append(f"Decide: {open_decisions}")
+    open_risks = [
+        row
+        for row in risk_rows(master)
+        if row["status"].strip().lower() not in {"resolved", "wontfix", ""}
+    ]
+    for row in open_risks[:3]:
+        if not _usable(row["risk"]):
+            continue
+        needs.append(
+            f"Risk {row['id']}: {_one_line(row['risk'], 140)} "
+            f"({row['status'] or 'open'})"
+        )
+    if len(open_risks) > 3:
+        needs.append(f"{len(open_risks) - 3} more open risks in `master.md`.")
+    lines.extend(["", "## Needs you", ""])
+    if needs:
+        lines.extend(f"- {item}" for item in needs)
+    else:
+        lines.append("- Nothing right now.")
+
+    dod = definition_items(master)
+    checks = [item for item in dod if item["checked"]]
+    proof_lines: list[str] = []
+    if dod and all(not placeholder_findings(item["text"]) for item in dod):
+        if len(checks) == len(dod):
+            proof_lines.append(f"All {len(dod)} definition-of-done items are checked.")
+        else:
+            pending = ", ".join(item["id"] for item in dod if not item["checked"])
+            proof_lines.append(
+                f"Definition of done: {len(checks)}/{len(dod)} checked. "
+                f"Pending: {pending}."
+            )
+    done_rows = [row for row in rows if row["status"] == "done"]
+    proof_ids = {status.get("current_phase")}
+    if done_rows:
+        proof_ids.add(done_rows[-1]["id"])
+    for row in rows:
+        if row["id"] not in proof_ids:
+            continue
+        plan_file = phase_plan_path(plan_dir, row)
+        if not plan_file.exists():
+            continue
+        proof = closeout_proof(read_text(plan_file))
+        if _usable(proof):
+            proof_lines.append(f"{row['id']} proof: {proof}")
+    if proof_lines:
+        lines.extend(["", "## Proof", ""])
+        lines.extend(f"- {item}" for item in proof_lines)
+
+    decisions = [row for row in decision_rows(master) if not row["malformed"]]
+    if decisions:
+        lines.extend(["", "## Decisions worth knowing", ""])
+        for row in decisions[:5]:
+            lines.append(f"- **{row['id']}** {_one_line(row['decision'], 220)}")
+        if len(decisions) > 5:
+            lines.append(f"- {len(decisions) - 5} more in `master.md`.")
+
+    lines.extend(["", "## Detail", "", "- [Master plan](master.md)"])
+    for row in rows:
+        target = link_target(str(row.get("plan", "")))
+        if target and target.strip().lower() not in {
+            "",
+            "pending",
+            "not written",
+            "n/a",
+            "—",
+            "-",
+        }:
+            lines.append(f"- [{row['id']} phase plan]({target})")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_digest(plan_dir: Path) -> Path | None:
+    """Write progress.md when it is missing or out of date."""
+    plan_dir = Path(plan_dir)
+    if not (plan_dir / "master.md").exists():
+        return None
+    target = plan_dir / "progress.md"
+    text = render_digest(plan_dir)
+    if not target.exists() or read_text(target) != text:
+        write_text(target, text)
+    return target
 
 
 def render_report(plan_dir: Path) -> str:

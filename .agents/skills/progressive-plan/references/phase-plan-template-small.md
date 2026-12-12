@@ -24,19 +24,7 @@ Keep this phase to one outcome. Every criterion must trace to a master D item.
 
 <What this phase delivers, in one or two sentences.>
 
-## 2. Master traceability
-
-| Master item | How this phase advances it | Phase criterion |
-|---|---|---|
-| D1 | <contribution> | A1 |
-
-## Prior discoveries applied
-
-| Ledger | Discovery | Effect on this phase |
-|---|---|---|
-| <L-id or None> | <discovery, or none> | <effect, or no ledger rows affect this phase> |
-
-## 3. Scope
+## 2. Scope
 
 In scope:
 - <change this phase delivers>
@@ -44,13 +32,23 @@ In scope:
 Out of scope:
 - <work excluded or deferred>
 
-## 4. Entry conditions
+## 3. Phase acceptance criteria
+
+- [ ] A1 — <observable result> — verify: `<command or observation>`
+
+## 4. Risks and unknowns
+
+| Risk | Likelihood | Impact | Mitigation or check |
+|---|---|---|---|
+| <risk> | low | low | <check> |
+
+## 5. Entry conditions
 
 - [ ] <state that must be true before the first edit> — verify: `<command or check>`
 - [x] Phase plan revalidated against current master version
 - [x] User approved this phase plan — verify: `Approved by` is set
 
-## 5. Steps
+## 6. Steps
 
 ### S1 — <imperative title>
 
@@ -63,11 +61,19 @@ Out of scope:
 - Verification: `<command>` — expected: <condition>
 - Rollback: <how to undo this step>
 
-## 6. Phase acceptance criteria
+## 7. Master traceability
 
-- [ ] A1 — <observable result> — verify: `<command or observation>`
+| Master item | How this phase advances it | Phase criterion |
+|---|---|---|
+| D1 | <contribution> | A1 |
 
-## 7. Code standards check
+## 8. Prior discoveries applied
+
+| Ledger | Discovery | Effect on this phase |
+|---|---|---|
+| <L-id or None> | <discovery, or none> | <effect, or no ledger rows affect this phase> |
+
+## 9. Code standards check
 
 - [ ] The diff is the smallest change that meets the acceptance criteria
 - [ ] Existing helpers are reused where they fit
@@ -75,20 +81,16 @@ Out of scope:
 - [ ] Tests assert observable behavior
 - [ ] Master standards commands pass: `<format>`, `<lint>`, `<type check>`, `<tests>`
 
-## 8. Risks and unknowns
-
-| Risk | Likelihood | Impact | Mitigation or check |
-|---|---|---|---|
-| <risk> | low | low | <check> |
-
-## 9. Deviations and working notes
+## 10. Deviations and working notes
 
 None.
 
-## 10. Closeout
+## 11. Closeout
 
 - Date:
 - Session:
+- Result: <one sentence a human understands>
+- Proof: <the command or observation that shows it works>
 - Verdict: pending
 - Steps complete:
 - Verification run:

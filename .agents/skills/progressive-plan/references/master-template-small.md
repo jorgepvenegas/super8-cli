@@ -13,9 +13,7 @@
 - Branch: `{{BRANCH}}`
 - History: per-phase
 
-`Status` is one of `draft`, `active`, `complete`, or `blocked`. `Mode` is `standard` or `yolo`; `yolo` auto-approves phases under the recorded `Mode authorized by` user and still never merges, deploys, or marks the PR ready.
-
-`History` is `per-phase` or `keep`. `per-phase` lets the condense gate rebuild the branch as one commit per phase before review. `keep` disables condensing and preserves every planning and closeout commit.
+> Agents read this file and the current phase plan. Humans read the generated `progress.md`.
 
 ## 1. Objective
 
@@ -64,8 +62,8 @@ Replace the two nodes with the concrete start and result. No phase IDs or compon
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
 
-Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
-Use `add-phase --outline` and `write-plan` for a one-phase plan. `Parallel safe: yes` in a phase plan allows intentional parallel work.
+Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
+Use `add-phase --outline` then `write-plan` just before the phase starts. `Parallel safe: yes` allows intentional parallel work.
 
 ## 8. Cross-phase decisions
 
@@ -77,8 +75,7 @@ Use `add-phase --outline` and `write-plan` for a one-phase plan. `Parallel safe:
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
 
-Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`.
-Statuses: `open`, `applied`, `superseded`, `wontfix`.
+Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 
 ## 10. Open questions, risks, and blockers
 

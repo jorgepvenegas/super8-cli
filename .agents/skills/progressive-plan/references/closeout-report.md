@@ -13,6 +13,7 @@ Standards: passed | <unmet rule and reason>
 Commit: <short hash>
 Branch: plan/<slug>
 PR: <draft URL | declined | none>
+Progress page: <path to progress.md | none>
 Plan files: <in place | archived at <path> | removed from the PR>   # final closeout only
 Next action: <one concrete action>
 ```

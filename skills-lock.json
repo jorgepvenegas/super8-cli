@@ -1,28 +1,28 @@
 {
   "skills": {
     "plan-resume": {
-      "commit": "2312b04b858ddbbd0d940ec2bf16858e532aefad",
-      "computedHash": "ca11a75078ace1a0f0947b4434bce337f90c39e15ebceec8a03a5bbd0c63330c",
+      "commit": "e16942ec5a795adaedb05977805c28a41e9d2e35",
+      "computedHash": "711efc55cea20d9709cc10f3736b1f5fbe1b4bc4ddd4eb7f82e76f29f58e7111",
       "skillPath": "skills/plan-resume/SKILL.md",
       "source": "jorgepvenegas/progressive-plan",
       "sourceType": "github"
     },
     "progressive-plan": {
-      "commit": "2312b04b858ddbbd0d940ec2bf16858e532aefad",
-      "computedHash": "bd9d2f2e5114f37b412f5f0e12ca56925342fa869f17ed9f3fec40a2940dcfbe",
+      "commit": "e16942ec5a795adaedb05977805c28a41e9d2e35",
+      "computedHash": "34409e1141cc4139e8358a8be8c0a778f308c778112ae6e004b5bfc7cc0c1f60",
       "skillPath": "skills/progressive-plan/SKILL.md",
       "source": "jorgepvenegas/progressive-plan",
       "sourceType": "github"
     },
     "purge": {
-      "commit": "2312b04b858ddbbd0d940ec2bf16858e532aefad",
-      "computedHash": "7d2447a3f32a28a36eef563f279f21b268ce7bee1834546d8202dd86ba1d991f",
+      "commit": "e16942ec5a795adaedb05977805c28a41e9d2e35",
+      "computedHash": "019c0b8fd4f84879a986fd55eaeeee853ebe832d32b6f3a00deee6bc09796e2e",
       "skillPath": "skills/purge/SKILL.md",
       "source": "jorgepvenegas/progressive-plan",
       "sourceType": "github"
     },
     "refine-phase": {
-      "commit": "2312b04b858ddbbd0d940ec2bf16858e532aefad",
+      "commit": "e16942ec5a795adaedb05977805c28a41e9d2e35",
       "computedHash": "906142492663ff3f3d00a0c8ca0ec5a55d65da231c8ae013ac688f4e9fb86a36",
       "skillPath": "skills/refine-phase/SKILL.md",
       "source": "jorgepvenegas/progressive-plan",

@@ -22,40 +22,36 @@
 
 ## 1. Phase objective
 
-<What this phase delivers and how it moves the master objective forward. One paragraph.>
+<What this phase delivers and how it moves the master objective forward. One or two sentences.>
 
-## 2. Master traceability
-
-| Master item | How this phase advances it | Phase criterion |
-|---|---|---|
-| D1 | <contribution> | A1 |
-
-## Prior discoveries applied
-
-| Ledger | Discovery | Effect on this phase |
-|---|---|---|
-| <L-id or None> | <discovery from the master ledger> | <how it changes a step or acceptance criterion> |
-
-Write `None` with a one-line reason when no ledger row affects this phase.
-
-## 3. Scope
+## 2. Scope
 
 In scope:
 - <change this phase delivers>
 
 Out of scope:
-- <adjacent work deferred to another phase or excluded>
-- <work discovered during implementation that is not required for this phase's acceptance criteria; report it as a new phase or next-phase amendment>
+- <adjacent work deferred or excluded>
+- <work discovered during implementation; report it as a new phase or next-phase amendment>
 
-## 4. Entry conditions
+## 3. Phase acceptance criteria
+
+- [ ] A1 — <observable result> — verify: `<command or observation>`
+- [ ] A2 — <observable result> — verify: `<command or observation>`
+
+## 4. Risks and unknowns
+
+| Risk | Likelihood | Impact | Mitigation or check |
+|---|---|---|---|
+
+## 5. Entry conditions
 
 - [ ] <state that must be true before the first edit> — verify: `<command or check>`
 - [ ] Phase plan revalidated against current master version
 - [ ] User approved this phase plan — verify: `Approved by` is set and status is `ready`
 
-## 5. Steps
+## 6. Steps
 
-If a step reveals work outside this phase, report it and continue the approved steps unless it blocks them. Do not add it to this plan or implement it here.
+If a step reveals work outside this phase, report it and continue unless it blocks you.
 
 ### S1 — <imperative title>
 
@@ -69,12 +65,21 @@ If a step reveals work outside this phase, report it and continue the approved s
 - Verification: `<command>` — expected: <condition or exact output>
 - Rollback: <how to undo this step alone>
 
-## 6. Phase acceptance criteria
+## 7. Master traceability
 
-- [ ] A1 — <observable result> — verify: `<command or observation>`
-- [ ] A2 — <observable result> — verify: `<command or observation>`
+| Master item | How this phase advances it | Phase criterion |
+|---|---|---|
+| D1 | <contribution> | A1 |
 
-## 7. Code standards check
+## 8. Prior discoveries applied
+
+| Ledger | Discovery | Effect on this phase |
+|---|---|---|
+| <L-id or None> | <discovery from the master ledger> | <how it changes a step or acceptance criterion> |
+
+Write `None` and a one-line reason when no ledger row applies.
+
+## 9. Code standards check
 
 - [ ] The diff is the smallest change that meets the acceptance criteria; no speculative abstraction, unused code, or new dependency
 - [ ] Existing helpers are reused where they fit; duplication the change creates is removed without adding a framework for two similar lines
@@ -82,21 +87,18 @@ If a step reveals work outside this phase, report it and continue the approved s
 - [ ] Every new test fails if the behavior it covers breaks; no test restates the implementation
 - [ ] Master standards commands pass: `<format>`, `<lint>`, `<type check>`, `<tests>`
 
-## 8. Risks and unknowns
+## 10. Deviations and working notes
 
-| Risk | Likelihood | Impact | Mitigation or check |
-|---|---|---|---|
+One line per deviation: date, step, what changed, why, and any approval. Do not use this section for out-of-scope work.
 
-## 9. Deviations and working notes
+## 11. Closeout
 
-Append during implementation. One line per deviation: date, step, what changed, why, approval if needed. A deviation records an approved adjustment; it must not be used to add out-of-scope work.
-
-## 10. Closeout
-
-Fill at the end of every implementation session. Do not mark the phase done until this section is complete and the master is updated. Set `Implemented by` to the worker name or ID and `Implemented at` to the implementation date; `close` requires both.
+Fill at the end of every implementation session. Set `Implemented by` and `Implemented at` before `close`.
 
 - Date:
 - Session:
+- Result: <one sentence a human understands>
+- Proof: <the command or observation that shows it works>
 - Verdict: pending
 - Steps complete:
 - Verification run:

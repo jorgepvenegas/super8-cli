@@ -39,7 +39,7 @@ Work:
 1. Read the master plan, phase plan, and prior discoveries applied table.
 2. Implement one step at a time. Run that step's verification and record the command and a one-line result in the phase plan.
 3. Run the phase verification, the master's standards commands, and the relevant full test suite.
-4. Fill the phase plan's Code standards check and Closeout sections: verdict, steps complete, verification run, coverage table, discoveries, and remaining work. Set `Implemented by` to your worker name or ID and `Implemented at` to the implementation date.
+4. Fill the phase plan's Code standards check and Closeout sections: one-sentence `Result`, `Proof`, verdict, steps complete, verification run, coverage table, discoveries, and remaining work. Set `Implemented by` to your worker name or ID and `Implemented at` to the implementation date.
 5. Commit the phase:
    git add -A
    git commit -m "P<n>: <phase name>"
