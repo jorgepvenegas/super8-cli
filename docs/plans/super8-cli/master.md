@@ -2,7 +2,7 @@
 
 - Plan ID: `super8-cli`
 - Master version: 6
-- Status: active
+- Status: complete
 - Created: 2026-12-12
 - Source: user request (2026-12-12)
 - Size: large
@@ -40,9 +40,9 @@ flowchart LR
 - [x] D1 — Repository is a packaged `uv` Python project (`super8`) with passing format, lint, type-check, and test suites — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 - [x] D2 — Filtergraph engine renders playable 4:3 Super 8 MP4 videos at 18 or 24 fps with procedural film stock grading (`kodachrome`, `ektachrome`, `trix`), halation/warm glow, film grain, subtle gate weave, and vignette — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
 - [x] D3 — Optional rounded-gate / sprocket border (`--border` / `--no-border`) and audio modes (`silent`, `vintage`, `keep`) produce verified video/audio streams, including muted output with no audio stream for `silent` and graceful handling of silent input videos — verify: `uv run pytest tests/test_render_integration.py`
-- [ ] D4 — `super8` CLI supports single-file and batch (multiple files or directory) processing, stock presets, key overrides (`--fps`, `--grain`, `--border`/`--no-border`, `--audio`, `--aspect`), `--preview` short-clip rendering, and `--dry-run` command output — verify: `uv run pytest tests/test_cli.py && uv run super8 --help`
-- [ ] D5 — Actionable error handling and non-zero exit codes for missing `ffmpeg`/`ffprobe`, missing/unreadable input files, empty directories, and existing output paths unless `--overwrite` is passed — verify: `uv run pytest tests/test_cli.py`
-- [ ] D6 — `README.md` documents prerequisites (`ffmpeg`), `uv` usage, film stock presets, CLI flags, and single/batch/preview examples matching `super8 --help` — verify: `test -s README.md && uv run super8 --help`
+- [x] D4 — `super8` CLI supports single-file and batch (multiple files or directory) processing, stock presets, key overrides (`--fps`, `--grain`, `--border`/`--no-border`, `--audio`, `--aspect`), `--preview` short-clip rendering, and `--dry-run` command output — verify: `uv run pytest tests/test_cli.py && uv run super8 --help`
+- [x] D5 — Actionable error handling and non-zero exit codes for missing `ffmpeg`/`ffprobe`, missing/unreadable input files, empty directories, and existing output paths unless `--overwrite` is passed — verify: `uv run pytest tests/test_cli.py`
+- [x] D6 — `README.md` documents prerequisites (`ffmpeg`), `uv` usage, film stock presets, CLI flags, and single/batch/preview examples matching `super8 --help` — verify: `test -s README.md && uv run super8 --help`
 
 ## 4. Code standards
 
@@ -81,7 +81,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | P1 | Project Scaffold, Presets, and Media Probe | Packaged uv Python project with FilmStock presets, RenderOptions models, ffprobe inspection, and ffmpeg runner verified by unit tests and quality checks. | none | done | [plan](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
 | P2 | Procedural Super 8 FFmpeg Filtergraph Engine | Complete procedural Super 8 video/audio filtergraph (4:3 framing, 18/24 fps, Kodachrome/Ektachrome/Tri-X grades, halation, grain, gate weave, vignette, optional sprocket/gate border, silent/vintage/keep audio) verified against real ffmpeg renders. | P1 | done | [plan](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
-| P3 | CLI Interface, Batch Processing, Preview, and Docs | User-facing super8 CLI supporting single-file and batch inputs, presets and overrides, --preview, --dry-run, error handling, end-to-end tests, and README usage documentation. | P2 | ready | [plan](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
+| P3 | CLI Interface, Batch Processing, Preview, and Docs | User-facing super8 CLI supporting single-file and batch inputs, presets and overrides, --preview, --dry-run, error handling, end-to-end tests, and README usage documentation. | P2 | done | [plan](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
 
 Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 `ready` means the user has explicitly approved that phase plan. A written plan is not `ready` until it passes the approval gate. Later phases may stay as outlines; add them with `add-phase --outline`, then write the plan with `write-plan` just before the phase starts and stop for approval, unless the master records `Mode: yolo`.
@@ -127,12 +127,13 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 |---|---|---|---|---|---|
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 268a676 | [report](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
 | P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | 8d20c8d | [report](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 507462b | [report](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P3
+- Current phase: none
 - Last verdict: addressed
-- Next action: Review and approve Phase P3 plan (`docs/plans/super8-cli/phases/03-cli-interface-batch-processing-preview-and-docs/plan.md`).
+- Next action: Decide whether to keep (archive) or remove the completed plan files on `plan/super8-cli`, then condense branch history (`History: per-phase`).
 - Open decisions: none
 - PR: none (local git repository has no remote configured)
 - Last updated: 2026-12-12
