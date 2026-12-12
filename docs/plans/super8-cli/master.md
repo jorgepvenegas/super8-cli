@@ -1,7 +1,7 @@
 # Master Plan — Super 8 Film CLI
 
 - Plan ID: `super8-cli`
-- Master version: 5
+- Master version: 6
 - Status: active
 - Created: 2026-12-12
 - Source: user request (2026-12-12)
@@ -38,8 +38,8 @@ flowchart LR
 ## 3. Definition of done
 
 - [x] D1 — Repository is a packaged `uv` Python project (`super8`) with passing format, lint, type-check, and test suites — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
-- [ ] D2 — Filtergraph engine renders playable 4:3 Super 8 MP4 videos at 18 or 24 fps with procedural film stock grading (`kodachrome`, `ektachrome`, `trix`), halation/warm glow, film grain, subtle gate weave, and vignette — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
-- [ ] D3 — Optional rounded-gate / sprocket border (`--border` / `--no-border`) and audio modes (`silent`, `vintage`, `keep`) produce verified video/audio streams, including muted output with no audio stream for `silent` and graceful handling of silent input videos — verify: `uv run pytest tests/test_render_integration.py`
+- [x] D2 — Filtergraph engine renders playable 4:3 Super 8 MP4 videos at 18 or 24 fps with procedural film stock grading (`kodachrome`, `ektachrome`, `trix`), halation/warm glow, film grain, subtle gate weave, and vignette — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
+- [x] D3 — Optional rounded-gate / sprocket border (`--border` / `--no-border`) and audio modes (`silent`, `vintage`, `keep`) produce verified video/audio streams, including muted output with no audio stream for `silent` and graceful handling of silent input videos — verify: `uv run pytest tests/test_render_integration.py`
 - [ ] D4 — `super8` CLI supports single-file and batch (multiple files or directory) processing, stock presets, key overrides (`--fps`, `--grain`, `--border`/`--no-border`, `--audio`, `--aspect`), `--preview` short-clip rendering, and `--dry-run` command output — verify: `uv run pytest tests/test_cli.py && uv run super8 --help`
 - [ ] D5 — Actionable error handling and non-zero exit codes for missing `ffmpeg`/`ffprobe`, missing/unreadable input files, empty directories, and existing output paths unless `--overwrite` is passed — verify: `uv run pytest tests/test_cli.py`
 - [ ] D6 — `README.md` documents prerequisites (`ffmpeg`), `uv` usage, film stock presets, CLI flags, and single/batch/preview examples matching `super8 --help` — verify: `test -s README.md && uv run super8 --help`
@@ -80,8 +80,8 @@ flowchart LR
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
 | P1 | Project Scaffold, Presets, and Media Probe | Packaged uv Python project with FilmStock presets, RenderOptions models, ffprobe inspection, and ffmpeg runner verified by unit tests and quality checks. | none | done | [plan](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
-| P2 | Procedural Super 8 FFmpeg Filtergraph Engine | Complete procedural Super 8 video/audio filtergraph (4:3 framing, 18/24 fps, Kodachrome/Ektachrome/Tri-X grades, halation, grain, gate weave, vignette, optional sprocket/gate border, silent/vintage/keep audio) verified against real ffmpeg renders. | P1 | ready | [plan](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
-| P3 | CLI Interface, Batch Processing, Preview, and Docs | User-facing super8 CLI supporting single-file and batch inputs, presets and overrides, --preview, --dry-run, error handling, end-to-end tests, and README usage documentation. | P2 | planned | pending |
+| P2 | Procedural Super 8 FFmpeg Filtergraph Engine | Complete procedural Super 8 video/audio filtergraph (4:3 framing, 18/24 fps, Kodachrome/Ektachrome/Tri-X grades, halation, grain, gate weave, vignette, optional sprocket/gate border, silent/vintage/keep audio) verified against real ffmpeg renders. | P1 | done | [plan](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
+| P3 | CLI Interface, Batch Processing, Preview, and Docs | User-facing super8 CLI supporting single-file and batch inputs, presets and overrides, --preview, --dry-run, error handling, end-to-end tests, and README usage documentation. | P2 | ready | [plan](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
 
 Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 `ready` means the user has explicitly approved that phase plan. A written plan is not `ready` until it passes the approval gate. Later phases may stay as outlines; add them with `add-phase --outline`, then write the plan with `write-plan` just before the phase starts and stop for approval, unless the master records `Mode: yolo`.
@@ -106,6 +106,7 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
 | L1 | 2026-12-12 | P1 | all | Repository contains Python skill scripts under .agents/; pyproject.toml sets [tool.ruff] extend-exclude = ['.agents', '.pi'] so repo-wide ruff checks stay scoped to project code. | note | Recorded in pyproject.toml; keep extend-exclude intact in future edits. | applied |
+| L2 | 2026-12-12 | P2 | P2,P3 | Single-frame border mask (color + trim=end_frame=1 + geq + overlay repeatlast=1) keeps 2s 960x720 CPU renders under 1s and retires R1; monochrome Tri-X uses luma-only noise (c1s=0:c2s=0) and chroma-neutral border RGB. | note | Applied in src/super8/filtergraph.py; keep CLI preview/border defaults aligned in P3. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`.
 Statuses: `open`, `applied`, `superseded`, `wontfix`. Only `superseded` rows are skipped by discovery propagation.
@@ -116,8 +117,8 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 | ID | Question or risk | Owner | Needed by | Status |
 |---|---|---|---|---|
-| R1 | Complex per-pixel FFmpeg expressions (`geq`) can be slow on high-res video; procedural gate/sprocket mask and weave must be kept lightweight or generated once as a cached single-frame overlay/alpha mask within FFmpeg. | Coordinator / P2 worker | P2 | open |
-| R2 | Input videos without an audio track must not fail when `--audio vintage` or `--audio keep` is selected. | P2 worker | P2 | open |
+| R1 | Complex per-pixel FFmpeg expressions (`geq`) can be slow on high-res video; procedural gate/sprocket mask and weave must be kept lightweight or generated once as a cached single-frame overlay/alpha mask within FFmpeg. | Coordinator / P2 worker | P2 | resolved |
+| R2 | Input videos without an audio track must not fail when `--audio vintage` or `--audio keep` is selected. | P2 worker | P2 | resolved |
 | R3 | No git remote configured on this local repository, so draft PR creation on GitHub is unavailable unless a remote is added later. | User | End of plan | open |
 
 ## 11. Closeout history
@@ -125,12 +126,13 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 268a676 | [report](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | 8d20c8d | [report](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P2
+- Current phase: P3
 - Last verdict: addressed
-- Next action: Write Phase P2 plan (`docs/plans/super8-cli/phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md`), run check, and ask for user approval.
+- Next action: Review and approve Phase P3 plan (`docs/plans/super8-cli/phases/03-cli-interface-batch-processing-preview-and-docs/plan.md`).
 - Open decisions: none
 - PR: none (local git repository has no remote configured)
 - Last updated: 2026-12-12

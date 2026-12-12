@@ -9,6 +9,9 @@ description = "Convert digital videos into authentic Super 8 film-style MP4 vide
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+super8 = "super8.cli:main"
+
 [dependency-groups]
 dev = [
     "mypy>=1.14",

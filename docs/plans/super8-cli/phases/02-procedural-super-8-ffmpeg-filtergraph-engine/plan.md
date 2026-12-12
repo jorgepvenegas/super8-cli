@@ -3,11 +3,11 @@
 - Plan ID: `super8-cli`
 - Phase: P2
 - Plan version: 1
-- Validated against master version: 5
-- Status: in_progress
+- Validated against master version: 6
+- Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 8d20c8d
 - Implementation mode: subagent
 - Implemented by: p2-filtergraph-worker
 - Implemented at: 2026-12-12
@@ -36,6 +36,7 @@ Implement the pure, deterministic procedural Super 8 FFmpeg filtergraph builder 
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
 | L1 | Repository contains Python skill scripts under `.agents/`; `pyproject.toml` sets `[tool.ruff] extend-exclude = [".agents", ".pi"]`. | Keep `[tool.ruff] extend-exclude` untouched (P2 does not modify `pyproject.toml`); all new files under `src/super8/` and `tests/` must pass repo-wide `ruff` checks cleanly. |
+| L2 | Single-frame border mask keeps CPU renders fast and retires R1; monochrome Tri-X uses luma-only noise and chroma-neutral border RGB. | Applied directly in `src/super8/filtergraph.py` and verified in `tests/test_render_integration.py`. |
 
 ## 3. Scope
 
@@ -181,6 +182,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | L2 | Single-frame border mask (`color=c=black:s=WxH:d=1:r=1,trim=end_frame=1,format=rgba,geq=...` with `overlay=0:0:shortest=0:repeatlast=1:eof_action=repeat`) evaluates `geq` once per render, keeps 2s 960x720 renders under 1s on CPU, and preserves exact main-stream duration on both sub-second (`0.4s`) and multi-second clips; monochrome Tri-X requires luma-only `noise` (`c1s=0:c2s=0`) and chroma-neutral border RGB (`225,225,225`) to stay grayscale. | note | P2, P3 | none |
 
-**Master updates written:** pending (coordinator records commit and closes P2)
+**Master updates written:** Master version bumped to 6; recorded L2 in Discovery ledger; checked off D2 and D3; closed R1 and R2; recorded P2 commit and closeout history; updated Resume brief for P3.
 **Next-phase updates written:** none
 **Remaining work and handoff:** Phase P2 complete; ready for coordinator commit recording, P2 closeout, and Phase P3 (CLI, batch processing, preview/dry-run UX, and README).
