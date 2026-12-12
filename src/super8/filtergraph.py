@@ -1,0 +1,284 @@
+"""Pure, deterministic FFmpeg filtergraph and command builders for Super 8 emulation."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from super8.models import (
+    AspectMode,
+    AudioMode,
+    MediaInfo,
+    RenderOptions,
+    StockPreset,
+    get_preset,
+)
+
+_VIDEO_OUT_LABEL = "[vout]"
+_AUDIO_OUT_LABEL = "[aout]"
+
+
+def _build_framing_filters(options: RenderOptions, preset: StockPreset) -> list[str]:
+    width = options.width
+    height = options.height
+    weave_amp = max(0.0, preset.weave_amplitude)
+    weave_margin = math.ceil(weave_amp) if weave_amp > 0.0 else 0
+    overscale_w = width + 2 * weave_margin
+    overscale_h = height + 2 * weave_margin
+
+    if options.aspect is AspectMode.CROP:
+        filters = [
+            f"scale={overscale_w}:{overscale_h}:force_original_aspect_ratio=increase",
+            f"crop={overscale_w}:{overscale_h}",
+            "setsar=1",
+        ]
+    else:
+        filters = [
+            f"scale={overscale_w}:{overscale_h}:force_original_aspect_ratio=decrease",
+            f"pad={overscale_w}:{overscale_h}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+        ]
+
+    filters.append(f"fps={options.fps}")
+
+    if weave_margin > 0:
+        x_expr = f"{weave_margin}+{weave_amp:.2f}*sin(2*PI*t*1.7+0.4*sin(2*PI*t*0.37))"
+        y_expr = f"{weave_margin}+{weave_amp:.2f}*cos(2*PI*t*2.3+0.5*sin(2*PI*t*0.53))"
+        filters.append(f"crop={width}:{height}:x={x_expr}:y={y_expr}")
+
+    return filters
+
+
+def _build_rgb_grade_filter(preset: StockPreset) -> str:
+    if preset.monochrome:
+        return "colorchannelmixer=.32:.56:.12:0:.32:.56:.12:0:.32:.56:.12"
+
+    rs, gs, bs = preset.shadows_rgb
+    rm, gm, bm = preset.midtones_rgb
+    rh, gh, bh = preset.highlights_rgb
+    return (
+        f"colorbalance="
+        f"rs={rs:.3f}:gs={gs:.3f}:bs={bs:.3f}:"
+        f"rm={rm:.3f}:gm={gm:.3f}:bm={bm:.3f}:"
+        f"rh={rh:.3f}:gh={gh:.3f}:bh={bh:.3f}"
+    )
+
+
+def _build_halation_lut(monochrome: bool) -> str:
+    if monochrome:
+        expr = r"clip((val-185)*2.2\,0\,255)"
+        return f"lutrgb=r={expr}:g={expr}:b={expr}"
+    # Red scatters deepest through film emulsion, giving warm halation on color stocks.
+    return (
+        r"lutrgb="
+        r"r=clip((val-175)*2.6\,0\,255):"
+        r"g=clip((val-195)*1.8\,0\,255):"
+        r"b=clip((val-215)*1.1\,0\,255)"
+    )
+
+
+def _build_grain_filter(options: RenderOptions, preset: StockPreset) -> str | None:
+    if options.grain == 0.0:
+        return None
+    luma_strength = min(100, round(preset.grain_strength * options.grain))
+    if luma_strength <= 0:
+        return None
+    if preset.monochrome:
+        return f"noise=c0s={luma_strength}:c0f=t+u:c1s=0:c2s=0"
+    chroma_strength = max(1, luma_strength // 3)
+    return (
+        f"noise=c0s={luma_strength}:c0f=t+u:"
+        f"c1s={chroma_strength}:c1f=t+u:"
+        f"c2s={chroma_strength}:c2f=t+u"
+    )
+
+
+def _build_border_mask_chain(width: int, height: int, *, monochrome: bool) -> str:
+    """Build a single-frame RGBA rounded-gate + left sprocket perforation mask."""
+    left_margin = max(8, round(width * 0.075))
+    right_margin = max(4, round(width * 0.030))
+    tb_margin = max(4, round(height * 0.035))
+
+    x0 = left_margin
+    x1 = width - right_margin
+    y0 = tb_margin
+    y1 = height - tb_margin
+    aperture_r = max(2, min(round(min(width, height) * 0.045), (x1 - x0) // 4, (y1 - y0) // 4))
+
+    sx0 = max(1, round(width * 0.010))
+    sx1 = max(sx0 + 4, min(left_margin - 2, round(width * 0.052)))
+    sy0 = round(height * 0.415)
+    sy1 = max(sy0 + 4, round(height * 0.585))
+    sprocket_r = max(
+        1,
+        min(
+            round(min(sx1 - sx0, sy1 - sy0) * 0.28),
+            (sx1 - sx0) // 2 - 1,
+            (sy1 - sy0) // 2 - 1,
+        ),
+    )
+
+    sprocket_dist = (
+        rf"hypot(X-clip(X\,{sx0 + sprocket_r}\,{sx1 - sprocket_r})\,"
+        rf"Y-clip(Y\,{sy0 + sprocket_r}\,{sy1 - sprocket_r}))"
+    )
+    sprocket_mask = rf"clip((({sprocket_r + 1})-{sprocket_dist})*0.5\,0\,1)"
+
+    gate_dist = (
+        rf"hypot(X-clip(X\,{x0 + aperture_r}\,{x1 - aperture_r})\,"
+        rf"Y-clip(Y\,{y0 + aperture_r}\,{y1 - aperture_r}))"
+    )
+    alpha_expr = rf"clip(({gate_dist}-({aperture_r - 2}))*85\,0\,255)"
+
+    matte_level = 8
+    # Keep monochrome borders chroma-neutral so Tri-X output remains strictly grayscale.
+    sprocket_rgb = (225, 225, 225) if monochrome else (235, 224, 205)
+    r_delta, g_delta, b_delta = (channel - matte_level for channel in sprocket_rgb)
+
+    geq = (
+        f"geq="
+        f"r={matte_level}+{r_delta}*{sprocket_mask}:"
+        f"g={matte_level}+{g_delta}*{sprocket_mask}:"
+        f"b={matte_level}+{b_delta}*{sprocket_mask}:"
+        f"a={alpha_expr}"
+    )
+
+    # Generate strictly 1 frame (d=1, r=1, end_frame=1) so geq runs once per render.
+    return f"color=c=black:s={width}x{height}:d=1:r=1,trim=end_frame=1,format=rgba,{geq}[mask]"
+
+
+def _build_vintage_audio_chains() -> list[str]:
+    return [
+        (
+            "[0:a:0]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,"
+            "highpass=f=220,lowpass=f=4800,"
+            "compand=attacks=0.02:decays=0.25:points=-80/-80|-30/-20|-10/-6|0/-2:gain=2[avoice]"
+        ),
+        (
+            "anoisesrc=color=pink:amplitude=0.012:sample_rate=44100,"
+            "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,"
+            "highpass=f=180,lowpass=f=3600[ahiss]"
+        ),
+        # duration=first ensures the infinite anoisesrc stream stops with input audio.
+        f"[avoice][ahiss]amix=inputs=2:duration=first:dropout_transition=0:normalize=0{_AUDIO_OUT_LABEL}",
+    ]
+
+
+def build_filter_complex(options: RenderOptions, preset: StockPreset, has_audio: bool) -> str:
+    """Build the deterministic FFmpeg -filter_complex graph for Super 8 emulation."""
+    chains: list[str] = []
+
+    pre_halation = [
+        *_build_framing_filters(options, preset),
+        "unsharp=5:5:-0.35:5:5:-0.20",
+        "format=gbrp",
+        _build_rgb_grade_filter(preset),
+    ]
+
+    post_halation: list[str] = [
+        "format=yuv420p",
+        (
+            f"eq=contrast={preset.contrast:.3f}:brightness={preset.brightness:.3f}:"
+            f"saturation={preset.saturation:.3f}:gamma={preset.gamma:.3f}"
+        ),
+    ]
+    grain_filter = _build_grain_filter(options, preset)
+    if grain_filter is not None:
+        post_halation.append(grain_filter)
+
+    post_halation.extend(
+        [
+            "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
+            f"vignette=angle={preset.vignette_angle:.3f}:eval=init",
+        ]
+    )
+
+    video_end_label = "[vgraded]" if options.border else _VIDEO_OUT_LABEL
+    if not options.border:
+        post_halation.append("format=yuv420p")
+
+    if preset.halation_strength > 0.0 and preset.halation_radius > 0.0:
+        chains.append(f"[0:v]{','.join(pre_halation)},split=2[base][hisrc]")
+        chains.append(
+            f"[hisrc]{_build_halation_lut(preset.monochrome)},"
+            f"gblur=sigma={preset.halation_radius:.2f}[hi]"
+        )
+        blend = f"blend=all_mode=screen:all_opacity={preset.halation_strength:.3f}"
+        chains.append(f"[base][hi]{blend},{','.join(post_halation)}{video_end_label}")
+    else:
+        chains.append(f"[0:v]{','.join([*pre_halation, *post_halation])}{video_end_label}")
+
+    if options.border:
+        chains.append(
+            _build_border_mask_chain(options.width, options.height, monochrome=preset.monochrome)
+        )
+        chains.append(
+            f"[vgraded][mask]overlay=0:0:shortest=0:repeatlast=1:eof_action=repeat,"
+            f"format=yuv420p{_VIDEO_OUT_LABEL}"
+        )
+
+    if options.audio is AudioMode.VINTAGE and has_audio:
+        chains.extend(_build_vintage_audio_chains())
+
+    return ";".join(chains)
+
+
+def build_ffmpeg_command(
+    input_path: Path | str,
+    output_path: Path | str,
+    options: RenderOptions,
+    media_info: MediaInfo,
+) -> list[str]:
+    """Build the complete FFmpeg argv command for rendering a Super 8 MP4."""
+    preset = get_preset(options.stock)
+    filter_complex = build_filter_complex(options, preset, has_audio=media_info.has_audio)
+
+    command: list[str] = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y" if options.overwrite else "-n",
+    ]
+
+    if options.preview_start > 0.0:
+        command.extend(["-ss", f"{options.preview_start:g}"])
+    if options.preview_seconds is not None:
+        command.extend(["-t", f"{options.preview_seconds:g}"])
+
+    command.extend(
+        [
+            "-i",
+            str(input_path),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            _VIDEO_OUT_LABEL,
+        ]
+    )
+
+    audio_args: list[str]
+    if options.audio is AudioMode.SILENT or not media_info.has_audio:
+        audio_args = ["-an"]
+    elif options.audio is AudioMode.VINTAGE:
+        audio_args = ["-map", _AUDIO_OUT_LABEL, "-c:a", "aac", "-b:a", "128k"]
+    else:
+        audio_args = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"]
+
+    command.extend(
+        [
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            str(options.crf),
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            *audio_args,
+            str(output_path),
+        ]
+    )
+    return command

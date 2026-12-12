@@ -5,8 +5,10 @@ from super8.errors import (
     FFmpegNotFoundError,
     InvalidOptionError,
     MediaProbeError,
+    OutputExistsError,
     Super8Error,
 )
+from super8.filtergraph import build_ffmpeg_command
 from super8.models import (
     STOCK_PRESETS,
     AspectMode,
@@ -17,6 +19,7 @@ from super8.models import (
     StockPreset,
     get_preset,
 )
+from super8.pipeline import RenderResult, render_video
 
 __version__ = "0.1.0"
 
@@ -30,9 +33,13 @@ __all__ = [
     "InvalidOptionError",
     "MediaInfo",
     "MediaProbeError",
+    "OutputExistsError",
     "RenderOptions",
+    "RenderResult",
     "StockPreset",
     "Super8Error",
     "__version__",
+    "build_ffmpeg_command",
     "get_preset",
+    "render_video",
 ]

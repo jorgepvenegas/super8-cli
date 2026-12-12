@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shlex
 from collections.abc import Sequence
+from pathlib import Path
 
 
 class Super8Error(Exception):
@@ -28,6 +29,16 @@ class FFmpegNotFoundError(Super8Error):
 
 class MediaProbeError(Super8Error):
     """Raised when ffprobe fails or returns unreadable media metadata."""
+
+
+class OutputExistsError(Super8Error):
+    """Raised when an output path already exists and overwrite is disabled."""
+
+    def __init__(self, output_path: Path | str) -> None:
+        self.output_path = Path(output_path)
+        super().__init__(
+            f"Output file already exists: {self.output_path}. Pass --overwrite to replace it."
+        )
 
 
 class FFmpegExecutionError(Super8Error):

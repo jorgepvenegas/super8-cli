@@ -1,7 +1,7 @@
 # Master Plan — Super 8 Film CLI
 
 - Plan ID: `super8-cli`
-- Master version: 4
+- Master version: 5
 - Status: active
 - Created: 2026-12-12
 - Source: user request (2026-12-12)
@@ -37,7 +37,7 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — Repository is a packaged `uv` Python project (`super8`) with passing format, lint, type-check, and test suites — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
+- [x] D1 — Repository is a packaged `uv` Python project (`super8`) with passing format, lint, type-check, and test suites — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 - [ ] D2 — Filtergraph engine renders playable 4:3 Super 8 MP4 videos at 18 or 24 fps with procedural film stock grading (`kodachrome`, `ektachrome`, `trix`), halation/warm glow, film grain, subtle gate weave, and vignette — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
 - [ ] D3 — Optional rounded-gate / sprocket border (`--border` / `--no-border`) and audio modes (`silent`, `vintage`, `keep`) produce verified video/audio streams, including muted output with no audio stream for `silent` and graceful handling of silent input videos — verify: `uv run pytest tests/test_render_integration.py`
 - [ ] D4 — `super8` CLI supports single-file and batch (multiple files or directory) processing, stock presets, key overrides (`--fps`, `--grain`, `--border`/`--no-border`, `--audio`, `--aspect`), `--preview` short-clip rendering, and `--dry-run` command output — verify: `uv run pytest tests/test_cli.py && uv run super8 --help`
@@ -79,8 +79,8 @@ flowchart LR
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Project Scaffold, Presets, and Media Probe | Packaged uv Python project with FilmStock presets, RenderOptions models, ffprobe inspection, and ffmpeg runner verified by unit tests and quality checks. | none | ready | [plan](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
-| P2 | Procedural Super 8 FFmpeg Filtergraph Engine | Complete procedural Super 8 video/audio filtergraph (4:3 framing, 18/24 fps, Kodachrome/Ektachrome/Tri-X grades, halation, grain, gate weave, vignette, optional sprocket/gate border, silent/vintage/keep audio) verified against real ffmpeg renders. | P1 | planned | pending |
+| P1 | Project Scaffold, Presets, and Media Probe | Packaged uv Python project with FilmStock presets, RenderOptions models, ffprobe inspection, and ffmpeg runner verified by unit tests and quality checks. | none | done | [plan](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
+| P2 | Procedural Super 8 FFmpeg Filtergraph Engine | Complete procedural Super 8 video/audio filtergraph (4:3 framing, 18/24 fps, Kodachrome/Ektachrome/Tri-X grades, halation, grain, gate weave, vignette, optional sprocket/gate border, silent/vintage/keep audio) verified against real ffmpeg renders. | P1 | ready | [plan](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
 | P3 | CLI Interface, Batch Processing, Preview, and Docs | User-facing super8 CLI supporting single-file and batch inputs, presets and overrides, --preview, --dry-run, error handling, end-to-end tests, and README usage documentation. | P2 | planned | pending |
 
 Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
@@ -105,6 +105,7 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
+| L1 | 2026-12-12 | P1 | all | Repository contains Python skill scripts under .agents/; pyproject.toml sets [tool.ruff] extend-exclude = ['.agents', '.pi'] so repo-wide ruff checks stay scoped to project code. | note | Recorded in pyproject.toml; keep extend-exclude intact in future edits. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`.
 Statuses: `open`, `applied`, `superseded`, `wontfix`. Only `superseded` rows are skipped by discovery propagation.
@@ -123,12 +124,13 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 268a676 | [report](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P1
-- Last verdict: none
-- Next action: User review and approval of Phase P1 plan (`docs/plans/super8-cli/phases/01-project-scaffold-presets-and-media-probe/plan.md`).
+- Current phase: P2
+- Last verdict: addressed
+- Next action: Write Phase P2 plan (`docs/plans/super8-cli/phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md`), run check, and ask for user approval.
 - Open decisions: none
 - PR: none (local git repository has no remote configured)
 - Last updated: 2026-12-12

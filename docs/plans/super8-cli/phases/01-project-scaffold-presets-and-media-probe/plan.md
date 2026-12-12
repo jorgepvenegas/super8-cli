@@ -3,11 +3,11 @@
 - Plan ID: `super8-cli`
 - Phase: P1
 - Plan version: 1
-- Validated against master version: 4
-- Status: in_progress
+- Validated against master version: 5
+- Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 268a676
 - Implementation mode: subagent
 - Implemented by: p1-scaffold-worker
 - Implemented at: 2026-12-12
@@ -37,7 +37,7 @@ Establish the `uv`-managed Python project scaffold (`super8`), core typed domain
 
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
-| None | No ledger entries exist yet (first phase of the plan). | None — baseline phase. |
+| L1 | Repository contains Python skill scripts under `.agents/`; `pyproject.toml` sets `[tool.ruff] extend-exclude = [".agents", ".pi"]`. | Applied in S1 `pyproject.toml` so repo-wide `ruff` commands stay scoped to project code. |
 
 Write `None` with a one-line reason when no ledger row affects this phase.
 
@@ -166,11 +166,14 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 
 | Criterion | Verdict | Evidence |
 |---|---|---|
-| A1 | addressed | `uv sync` succeeded (Python 3.13.2); `uv run ruff format --check .` (8 files formatted), `uv run ruff check .` (0 errors), `uv run mypy src tests` (0 issues in 6 files), `uv run pytest` (35 passed in 0.31s). |
-| A2 | addressed | `uv run pytest tests/test_models.py` — 25 passed; covers `kodachrome`/`ektachrome`/`trix` presets, C2–C3 defaults, boundary values, and `InvalidOptionError` rejection. |
-| A3 | addressed | `uv run pytest tests/test_ffmpeg.py` — 10 passed; covers `find_binary`, fractional fps (`30000/1001`), `0/0` `avg_frame_rate` fallback to `r_frame_rate`, malformed JSON, missing video stream, missing/non-video files, and real synthetic clips with/without audio. |
-| A4 | addressed | `uv run pytest tests/test_ffmpeg.py` — 10 passed; covers `format_command` shell quoting and `run_ffmpeg` execution + `FFmpegExecutionError` capturing exit code and stderr. |
-| D1 (master) | addressed | `uv`-managed `super8` package (`pyproject.toml`, `.python-version`, `.gitignore`, `uv.lock`, `src/super8/`) with all four master standards commands passing cleanly. |
+| A1 | met | `uv sync` succeeded (Python 3.13.2); `uv run ruff format --check .` (8 files formatted), `uv run ruff check .` (0 errors), `uv run mypy src tests` (0 issues in 6 files), `uv run pytest` (35 passed in 0.31s). |
+| A2 | met | `uv run pytest tests/test_models.py` — 25 passed; covers `kodachrome`/`ektachrome`/`trix` presets, C2–C3 defaults, boundary values, and `InvalidOptionError` rejection. |
+| A3 | met | `uv run pytest tests/test_ffmpeg.py` — 10 passed; covers `find_binary`, fractional fps (`30000/1001`), `0/0` `avg_frame_rate` fallback to `r_frame_rate`, malformed JSON, missing video stream, missing/non-video files, and real synthetic clips with/without audio. |
+| A4 | met | `uv run pytest tests/test_ffmpeg.py` — 10 passed; covers `format_command` shell quoting and `run_ffmpeg` execution + `FFmpegExecutionError` capturing exit code and stderr. |
+| D1 (master) | met | `uv`-managed `super8` package (`pyproject.toml`, `.python-version`, `.gitignore`, `uv.lock`, `src/super8/`) with all four master standards commands passing cleanly. |
+| D2 (master) | met | P1 contribution met: film stock presets (`kodachrome`, `ektachrome`, `trix`) and validated `RenderOptions` implemented in `src/super8/models.py` (`uv run pytest tests/test_models.py` — 25 passed); filtergraph rendering follows in P2. |
+| D3 (master) | met | P1 contribution met: `MediaInfo` (`has_audio`, dimensions, fps, duration, codecs) implemented in `src/super8/ffmpeg.py` (`uv run pytest tests/test_ffmpeg.py` — 10 passed); audio/border rendering follows in P2. |
+| D5 (master) | met | P1 contribution met: typed exceptions (`FFmpegNotFoundError`, `MediaProbeError`, `FFmpegExecutionError`, `InvalidOptionError`) and binary discovery implemented (`uv run pytest tests/test_ffmpeg.py` — 10 passed); CLI exit-code handling follows in P3. |
 
 **Discoveries no earlier plan predicted:**
 
@@ -178,6 +181,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | L1 | Repository contains Python skill scripts under `.agents/`; `[tool.ruff]` sets `extend-exclude = [".agents", ".pi"]` so repo-wide `ruff format --check .` and `ruff check .` stay scoped to project code. | note | all | Recorded in closeout for coordinator ledger |
 
-**Master updates written:** pending (coordinator records commit and updates `master.md` on close)
+**Master updates written:** Master version bumped to 5; recorded L1 in Discovery ledger; checked off D1; recorded commit and closeout history; updated Resume brief for P2.
 **Next-phase updates written:** none
 **Remaining work and handoff:** Phase P1 is complete and ready for coordinator closeout; Phase P2 can now build the procedural Super 8 FFmpeg filtergraph engine on top of `super8.models` and `super8.ffmpeg`.
