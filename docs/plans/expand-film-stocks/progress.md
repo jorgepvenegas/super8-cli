@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-12 · master v6 · active · 2/3 phases done
+Updated 2026-12-12 · master v6 · complete · 3/3 phases done
 
 ## What this is
 
@@ -12,16 +12,16 @@ Expand `super8` CLI and `super8-ui` local studio from 3 film stocks to a curated
 
 - **Done — P1 Decade-Spanning Film Stock Models and Filtergraph Engine**: Added the 1920s–2010s `FilmDecade` taxonomy and 17 calibrated film stock presets with extended procedural FFmpeg filtergraph support (tinted monochrome, custom halation LUTs…
 - **Done — P2 CLI Decade Grouping and Documentation**: `super8 --list-presets` now lists all 17 film stocks under chronological decade headings (1920s–2010s), `--preset` accepts every stock with a concise `--help`, and the README…
-- **Now — P3 Web Studio Decade Filter UI and Swatch Metadata**: Expose each film stock's `decade` and `swatch_colors` plus an ordered `options.decades` list from `GET /api/presets`, and update the `super8-ui` Film Stock panel with decade…
+- **Done — P3 Web Studio Decade Filter UI and Swatch Metadata**: The Web Studio now shows 17 film stocks with decade filter pills, data-driven swatches, and decade badges, backed by decade and swatch metadata in the presets API.
 
 ## Needs you
 
-- Implement P3 via subagent (`docs/plans/expand-film-stocks/phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md`).
+- Condense history, archive plan files, and update the draft PR title/body (yolo end state).
 
 ## Proof
 
-- Definition of done: 3/5 checked. Pending: D4, D5.
-- P2 proof: `PYTHONPATH=src uv run python -S -m super8 --list-presets` prints 10 decade sections with 17 aligned stocks and `[default]` only on `kodachrome`; full suite `171 passed`.
+- All 5 definition-of-done items are checked.
+- P3 proof: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` all clean (171 passed).
 
 ## Decisions worth knowing
 

@@ -2,7 +2,7 @@
 
 - Plan ID: `expand-film-stocks`
 - Master version: 6
-- Status: active
+- Status: complete
 - Created: 2026-12-12
 - Source: user request
 - Size: large
@@ -36,8 +36,8 @@ flowchart LR
 - [x] D1 — `FilmDecade` enum (`1920s`–`2010s`) and 17 `FilmStock` presets (`nitrate`, `technicolor`, `plusx`, `anscochrome`, `trix`, `fujichrome`, `doublex`, `kodachrome`, `ektachrome160`, `agfachrome`, `eastman5247`, `velvia`, `crossprocess`, `ektachrome`, `vision3_200t`, `vision3_50d`, `vision3_500t`) are exported from `super8` with extended `StockPreset` metadata (`decade`, `swatch_colors`, `monochrome_tint`, `halation_lut`, `flicker_strength`, `softness`), valid lookup/normalization, and `kodachrome` preserved as default — verify: `uv run pytest tests/test_models.py`
 - [x] D2 — Deterministic, zero-dependency FFmpeg filtergraph renders tinted monochrome (e.g., 1920s sepia `nitrate`), per-stock halation LUTs, optical softness, and flicker intensity while preserving byte-for-byte identical filtergraphs for `kodachrome`, `ektachrome`, and `trix`, strict chroma neutrality for untinted B&W stocks (`trix`, `plusx`, `doublex`), and distinct visual renders across eras — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
 - [x] D3 — `super8 --list-presets` groups stocks chronologically by decade with the `[default]` marker on `kodachrome`, `super8 --preset STOCK` accepts all 17 flat stock slugs, and `README.md` documents the expanded decade/stock catalog matching CLI output — verify: `uv run pytest tests/test_cli.py && uv run super8 --list-presets`
-- [ ] D4 — `super8-ui` exposes `decade`, `swatch_colors`, and ordered `options.decades` in `GET /api/presets`, renders decade filter pills (`All` + decades) and compact stock cards with data-driven color swatches and decade badges in the static UI, and keeps core `super8` CLI strictly zero-dependency — verify: `uv run pytest tests/test_web_api.py tests/test_web_ui.py tests/test_ui_launcher.py`
-- [ ] D5 — Format, lint, strict mypy, and full test suite pass cleanly — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
+- [x] D4 — `super8-ui` exposes `decade`, `swatch_colors`, and ordered `options.decades` in `GET /api/presets`, renders decade filter pills (`All` + decades) and compact stock cards with data-driven color swatches and decade badges in the static UI, and keeps core `super8` CLI strictly zero-dependency — verify: `uv run pytest tests/test_web_api.py tests/test_web_ui.py tests/test_ui_launcher.py`
+- [x] D5 — Format, lint, strict mypy, and full test suite pass cleanly — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 
 ## 4. Code standards
 
@@ -77,7 +77,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | P1 | Decade-Spanning Film Stock Models and Filtergraph Engine | Add FilmDecade, 17 stocks (1920s–2010s), extended StockPreset fields, and tinted monochrome/halation/softness/flicker filtergraph support with tests. | none | done | [plan](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
 | P2 | CLI Decade Grouping and Documentation | Group super8 --list-presets chronologically by decade, verify all stocks via CLI, and update README.md with the expanded decade/stock reference. | P1 | done | [plan](phases/02-cli-decade-grouping-and-documentation/plan.md) |
-| P3 | Web Studio Decade Filter UI and Swatch Metadata | Expose decade and data-driven swatch metadata in GET /api/presets and add decade filter pills plus compact stock cards in super8-ui with API/UI/launcher tests. | P2 | in_progress | [plan](phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md) |
+| P3 | Web Studio Decade Filter UI and Swatch Metadata | Expose decade and data-driven swatch metadata in GET /api/presets and add decade filter pills plus compact stock cards in super8-ui with API/UI/launcher tests. | P2 | done | [plan](phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md) |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
@@ -117,12 +117,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 |---|---|---|---|---|---|
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | c3c5bf4 | [report](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
 | P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | b0182c6 | [report](phases/02-cli-decade-grouping-and-documentation/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 30e87a1 | [report](phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md) |
 
 ## 12. Resume brief
 
 - Current phase: P3
 - Last verdict: addressed
-- Next action: Implement P3 via subagent (`docs/plans/expand-film-stocks/phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md`).
+- Next action: Condense history, archive plan files, and update the draft PR title/body (yolo end state).
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/7
 - Last updated: 2026-12-12
