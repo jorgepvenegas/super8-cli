@@ -3,11 +3,11 @@
 - Plan ID: `super8-look-refinement`
 - Phase: P1
 - Plan version: 1
-- Validated against master version: 5
-- Status: in_progress
+- Validated against master version: 6
+- Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: f293328
 - Implementation mode: subagent
 - Implemented by: p1-worker
 - Implemented at: 2026-12-12
@@ -129,7 +129,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
-| None | No prior discovery ledger entries exist yet. | Starting phase P1 directly from intake baseline. |
+| L1 | Basing `_build_border_mask_chain` margins and sprocket sizing on `min(width, height)` with physical Super 8 `1.14 / 0.91` ratio preserves perforation shape across 4:3, 16:9, and vertical 9:16 frames. | Applied during S2 border mask calibration in P1; verified across 480p, 720p, 1080p, and original aspect modes. |
 
 ## 9. Code standards check
 
@@ -157,13 +157,13 @@ Fill at the end of every implementation session. Set `Implemented by` and `Imple
 
 | Criterion | Verdict | Evidence |
 |---|---|---|
-| A1 | addressed | `uv run pytest tests/test_models.py` — 30 passed (`Resolution` enum, `dimensions_for_resolution`, `resolution_for_dimensions`, invalid resolution errors, `RenderOptions()` default `960x720`). |
-| A2 | addressed | `uv run pytest tests/test_filtergraph.py -k resolution` — 14 passed (verified even dimensions across `480p`/`720p`/`1080p` x `crop`/`pillarbox`/`original` for 4:3, 16:9, 9:16; proportional scaling of `gblur=sigma`, weave amplitude, and odd `unsharp` matrix 3/5/7). |
-| A3 | addressed | `uv run pytest tests/test_render_integration.py` — 11 passed (real FFmpeg renders at `480p`, `720p`, `1080p` and `original` aspect; verified dark corners, illuminated left sprocket at 480p/720p/1080p, Kodachrome vs Ektachrome warmth separation, and Tri-X RGB spread <= 8). |
-| A4 | addressed | `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` — 35 files formatted, ruff clean, mypy clean across 23 files, 135 passed (including `test_core_modules_outside_web_have_no_third_party_imports`). |
-| D1 (master) | addressed | `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k resolution` — 20 passed; `RenderOptions` default `(960, 720)` preserved. |
-| D2 (master) | addressed | `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py` — 83 passed (calibrated stocks, halation LUT, and physical `1.14 / 0.91` Super 8 sprocket geometry). |
-| D7 (master) | partial | Standards pass cleanly after P1 (`ruff format --check .`, `ruff check .`, `mypy src tests`, 135 `pytest` tests); remains open until final phase completes. |
+| A1 | met | `uv run pytest tests/test_models.py` — 30 passed (`Resolution` enum, `dimensions_for_resolution`, `resolution_for_dimensions`, invalid resolution errors, `RenderOptions()` default `960x720`). |
+| A2 | met | `uv run pytest tests/test_filtergraph.py -k resolution` — 14 passed (verified even dimensions across `480p`/`720p`/`1080p` x `crop`/`pillarbox`/`original` for 4:3, 16:9, 9:16; proportional scaling of `gblur=sigma`, weave amplitude, and odd `unsharp` matrix 3/5/7). |
+| A3 | met | `uv run pytest tests/test_render_integration.py` — 11 passed (real FFmpeg renders at `480p`, `720p`, `1080p` and `original` aspect; verified dark corners, illuminated left sprocket at 480p/720p/1080p, Kodachrome vs Ektachrome warmth separation, and Tri-X RGB spread <= 8). |
+| A4 | met | `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` — 35 files formatted, ruff clean, mypy clean across 23 files, 135 passed (including `test_core_modules_outside_web_have_no_third_party_imports`). |
+| D1 (master) | met | `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k resolution` — 20 passed; `RenderOptions` default `(960, 720)` preserved. |
+| D2 (master) | met | `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py` — 83 passed (calibrated stocks, halation LUT, and physical `1.14 / 0.91` Super 8 sprocket geometry). |
+| D7 (master) | met | Standards pass cleanly after P1 (`ruff format --check .`, `ruff check .`, `mypy src tests`, 135 `pytest` tests); final full-plan verification remains open through P4. |
 
 **Discoveries no earlier plan predicted:**
 

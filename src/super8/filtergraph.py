@@ -11,6 +11,7 @@ from super8.models import (
     AudioMode,
     MediaInfo,
     RenderOptions,
+    SpliceFlashMode,
     StockPreset,
     get_preset,
 )
@@ -19,6 +20,43 @@ _VIDEO_OUT_LABEL = "[vout]"
 _AUDIO_OUT_LABEL = "[aout]"
 _REFERENCE_SHORT_EDGE = 720.0
 _SPROCKET_ASPECT_RATIO = 1.14 / 0.91  # Physical Super 8 perforation: 1.14mm H x 0.91mm W.
+_SPLICE_FLASH_DURATION = 0.28
+
+# Deterministic vertical scratch tracks:
+# (x_frac, drift_steps_px, period_s, phase_s, tone, base_alpha, min_wear)
+_SCRATCH_TRACKS: tuple[tuple[float, tuple[int, ...], float, float, str, float, float], ...] = (
+    (0.31, (-2, 0, 2), 1.37, 0.05, "white", 0.36, 0.0),
+    (0.73, (2, 0, -2), 2.11, 0.42, "black", 0.40, 0.35),
+    (0.52, (-1, 1, 3), 1.79, 0.88, "white", 0.32, 0.70),
+)
+
+# Deterministic sparse dust specks and tiny hair slivers inside the aperture:
+# (x_frac, y_frac, w_px, h_px, period_s, phase_s, tone, base_alpha)
+_DUST_SPECS: tuple[tuple[float, float, int, int, float, float, str, float], ...] = (
+    (0.24, 0.22, 3, 3, 1.13, 0.00, "white", 0.68),
+    (0.68, 0.34, 2, 2, 0.89, 0.16, "black", 0.64),
+    (0.46, 0.71, 5, 2, 1.49, 0.33, "white", 0.60),
+    (0.81, 0.58, 3, 2, 1.27, 0.08, "black", 0.62),
+    (0.35, 0.48, 2, 5, 1.73, 0.52, "white", 0.58),
+    (0.61, 0.19, 4, 3, 0.97, 0.24, "black", 0.60),
+    (0.28, 0.81, 3, 3, 1.61, 0.71, "white", 0.64),
+    (0.76, 0.76, 6, 1, 2.03, 0.44, "black", 0.58),
+    (0.54, 0.41, 2, 3, 1.31, 0.91, "white", 0.62),
+    (0.87, 0.27, 3, 2, 1.87, 1.12, "black", 0.56),
+    (0.41, 0.14, 1, 6, 2.29, 0.63, "white", 0.58),
+    (0.64, 0.86, 4, 2, 1.57, 1.05, "black", 0.60),
+)
+
+_SPLICE_FLASH_COLOR_BANDS: tuple[tuple[str, float], ...] = (
+    ("0xFFF4DC", 0.62),
+    ("0xFFD998", 0.38),
+    ("0xFFC06E", 0.18),
+)
+_SPLICE_FLASH_MONO_BANDS: tuple[tuple[str, float], ...] = (
+    ("0xFFFFFF", 0.62),
+    ("0xFFFFFF", 0.38),
+    ("0xFFFFFF", 0.18),
+)
 
 
 def _round_even(value: float) -> int:
@@ -135,6 +173,149 @@ def _build_grain_filter(options: RenderOptions, preset: StockPreset) -> str | No
     )
 
 
+def _time_expr(timestamp_offset: float) -> str:
+    return "t" if timestamp_offset <= 0.0 else f"(t+{timestamp_offset:g})"
+
+
+def _effective_clip_duration(
+    options: RenderOptions, media_info: MediaInfo | None, *, full_clip: bool = False
+) -> float | None:
+    if full_clip:
+        if media_info is not None and media_info.duration > 0.0:
+            return media_info.duration
+        return None
+
+    if media_info is not None and media_info.duration > 0.0:
+        remaining = max(0.0, media_info.duration - options.preview_start)
+        effective = (
+            min(remaining, options.preview_seconds)
+            if options.preview_seconds is not None
+            else remaining
+        )
+        return effective if effective > 0.0 else None
+
+    if options.preview_seconds is not None and options.preview_seconds > 0.0:
+        return options.preview_seconds
+    return None
+
+
+def _build_wear_filters(
+    options: RenderOptions,
+    width: int,
+    height: int,
+    *,
+    scale: float,
+    timestamp_offset: float = 0.0,
+) -> list[str]:
+    if options.wear == 0.0:
+        return []
+
+    t_expr = _time_expr(timestamp_offset)
+    filters: list[str] = []
+
+    # Staggered vertical hairline lanes simulate lateral scratch drift without per-frame geq.
+    scratch_w = max(1, round(1.4 * scale))
+    burst_dur = 0.14 + 0.16 * options.wear
+    for x_frac, drift_steps, period, phase, tone, base_alpha, min_wear in _SCRATCH_TRACKS:
+        if options.wear < min_wear:
+            continue
+        step_dur = burst_dur / len(drift_steps)
+        alpha = min(0.55, base_alpha * (0.35 + 0.65 * options.wear))
+        for idx, drift_px in enumerate(drift_steps):
+            x = max(0, min(width - scratch_w, round(width * x_frac + drift_px * scale)))
+            start = phase + idx * step_dur
+            end = start + step_dur
+            enable = rf"between(mod({t_expr}\,{period:.2f})\,{start:.3f}\,{end:.3f})"
+            filters.append(
+                f"drawbox=x={x}:y=0:w={scratch_w}:h=ih:color={tone}@{alpha:.2f}:t=fill:enable={enable}"
+            )
+
+    speck_count = max(3, min(len(_DUST_SPECS), round(2 + 10 * options.wear)))
+    speck_dur = max(0.055, min(0.11, 1.5 / options.fps))
+    for x_frac, y_frac, w_px, h_px, period, phase, tone, base_alpha in _DUST_SPECS[:speck_count]:
+        box_w = max(1, round(w_px * scale))
+        box_h = max(1, round(h_px * scale))
+        x = max(0, min(width - box_w, round(width * x_frac)))
+        y = max(0, min(height - box_h, round(height * y_frac)))
+        alpha = min(0.80, base_alpha * (0.45 + 0.55 * options.wear))
+        end = phase + speck_dur
+        enable = rf"between(mod({t_expr}\,{period:.2f})\,{phase:.3f}\,{end:.3f})"
+        filters.append(
+            f"drawbox=x={x}:y={y}:w={box_w}:h={box_h}:color={tone}@{alpha:.2f}:t=fill:enable={enable}"
+        )
+
+    return filters
+
+
+def _build_splice_flash_filters(
+    options: RenderOptions,
+    preset: StockPreset,
+    *,
+    clip_duration: float | None,
+    timestamp_offset: float = 0.0,
+) -> list[str]:
+    if options.splice_flash is SpliceFlashMode.NONE:
+        return []
+
+    include_start = options.splice_flash in (SpliceFlashMode.START, SpliceFlashMode.BOTH)
+    has_duration = clip_duration is not None and clip_duration > 0.0
+    include_end = (
+        options.splice_flash in (SpliceFlashMode.END, SpliceFlashMode.BOTH) and has_duration
+    )
+    if not include_start and not include_end:
+        return []
+
+    flash_dur = _SPLICE_FLASH_DURATION
+    if has_duration and clip_duration is not None:
+        flash_dur = min(_SPLICE_FLASH_DURATION, clip_duration * 0.5)
+    if flash_dur <= 0.0:
+        return []
+
+    t_expr = _time_expr(timestamp_offset)
+    brightness_terms: list[str] = []
+    if include_start:
+        brightness_terms.append(rf"clip(1-{t_expr}/{flash_dur:.3f}\,0\,1)")
+    tail_start = 0.0
+    if include_end and clip_duration is not None:
+        tail_start = max(0.0, clip_duration - flash_dur)
+        brightness_terms.append(rf"clip(({t_expr}-{tail_start:.3f})/{flash_dur:.3f}\,0\,1)")
+
+    combined = "+".join(brightness_terms)
+    brightness_expr = f"0.48*({combined})" if len(brightness_terms) > 1 else f"0.48*{combined}"
+    # Apply overexposure lift before tinted drawbox bands so warm amber cast is not clipped white.
+    filters = [f"eq=brightness={brightness_expr}:eval=frame"]
+
+    bands = _SPLICE_FLASH_MONO_BANDS if preset.monochrome else _SPLICE_FLASH_COLOR_BANDS
+    b1 = flash_dur * 0.35
+    b2 = flash_dur * 0.70
+    head_enables = (
+        rf"gte({t_expr}\,0)*lt({t_expr}\,{b1:.3f})",
+        rf"gte({t_expr}\,{b1:.3f})*lt({t_expr}\,{b2:.3f})",
+        rf"gte({t_expr}\,{b2:.3f})*lt({t_expr}\,{flash_dur:.3f})",
+    )
+
+    t1 = tail_start + flash_dur * 0.30
+    t2 = tail_start + flash_dur * 0.65
+    tail_enables = (
+        rf"gte({t_expr}\,{t2:.3f})",
+        rf"gte({t_expr}\,{t1:.3f})*lt({t_expr}\,{t2:.3f})",
+        rf"gte({t_expr}\,{tail_start:.3f})*lt({t_expr}\,{t1:.3f})",
+    )
+
+    for idx, (color, alpha) in enumerate(bands):
+        enables: list[str] = []
+        if include_start:
+            enables.append(head_enables[idx])
+        if include_end:
+            enables.append(tail_enables[idx])
+        enable_expr = "+".join(enables)
+        filters.append(
+            f"drawbox=x=0:y=0:w=iw:h=ih:t=fill:color={color}@{alpha:.2f}:enable={enable_expr}"
+        )
+
+    return filters
+
+
 def _build_border_mask_chain(width: int, height: int, *, monochrome: bool) -> str:
     """Build a single-frame RGBA rounded-gate + left sprocket perforation mask."""
     short_edge = min(width, height)
@@ -231,6 +412,8 @@ def build_filter_complex(
     has_audio: bool,
     *,
     media_info: MediaInfo | None = None,
+    timestamp_offset: float = 0.0,
+    full_clip_duration: bool = False,
 ) -> str:
     """Build the deterministic FFmpeg -filter_complex graph for Super 8 emulation."""
     chains: list[str] = []
@@ -259,6 +442,21 @@ def build_filter_complex(
         [
             "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
             f"vignette=angle={preset.vignette_angle:.3f}:eval=init",
+            *_build_wear_filters(
+                options,
+                target_w,
+                target_h,
+                scale=scale,
+                timestamp_offset=timestamp_offset,
+            ),
+            *_build_splice_flash_filters(
+                options,
+                preset,
+                clip_duration=_effective_clip_duration(
+                    options, media_info, full_clip=full_clip_duration
+                ),
+                timestamp_offset=timestamp_offset,
+            ),
         ]
     )
 
@@ -372,7 +570,12 @@ def build_preview_frame_command(
     if styled:
         preset = get_preset(options.stock)
         filter_complex = build_filter_complex(
-            options, preset, has_audio=False, media_info=media_info
+            options,
+            preset,
+            has_audio=False,
+            media_info=media_info,
+            timestamp_offset=timestamp,
+            full_clip_duration=True,
         )
     else:
         target_w, target_h = resolve_output_dimensions(options, media_info)

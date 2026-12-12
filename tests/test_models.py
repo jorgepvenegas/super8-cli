@@ -14,6 +14,7 @@ from super8 import (
     InvalidOptionError,
     RenderOptions,
     Resolution,
+    SpliceFlashMode,
     dimensions_for_resolution,
     get_preset,
     resolution_for_dimensions,
@@ -34,6 +35,8 @@ def test_default_render_options_match_spec() -> None:
     assert opts.preview_seconds is None
     assert opts.preview_start == 0.0
     assert opts.overwrite is False
+    assert opts.wear == 0.0
+    assert opts.splice_flash is SpliceFlashMode.NONE
 
 
 def test_all_film_stocks_have_distinct_presets() -> None:
@@ -156,3 +159,36 @@ def test_resolution_presets_map_canonical_dimensions_and_round_trip() -> None:
 def test_resolution_rejects_unknown_value(raw_resolution: str) -> None:
     with pytest.raises(InvalidOptionError, match="Unknown resolution"):
         dimensions_for_resolution(raw_resolution)
+
+
+def test_wear_defaults_and_boundary_values() -> None:
+    assert RenderOptions().wear == 0.0
+    assert RenderOptions(wear=0.0).wear == 0.0
+    assert RenderOptions(wear=0.5).wear == 0.5
+    assert RenderOptions(wear=1.0).wear == 1.0
+
+
+@pytest.mark.parametrize("wear", [-0.01, 1.01, math.nan, math.inf, -math.inf, True, False])
+def test_wear_rejects_invalid_values(wear: float | bool) -> None:
+    with pytest.raises(InvalidOptionError, match="wear"):
+        RenderOptions(wear=wear)
+
+
+def test_splice_flash_enum_defaults_and_valid_modes() -> None:
+    assert list(SpliceFlashMode) == [
+        SpliceFlashMode.NONE,
+        SpliceFlashMode.START,
+        SpliceFlashMode.END,
+        SpliceFlashMode.BOTH,
+    ]
+    assert [mode.value for mode in SpliceFlashMode] == ["none", "start", "end", "both"]
+    assert RenderOptions().splice_flash is SpliceFlashMode.NONE
+
+    for mode in SpliceFlashMode:
+        assert RenderOptions(splice_flash=mode).splice_flash is mode
+
+
+@pytest.mark.parametrize("bad_mode", ["start", "invalid", None, 1])
+def test_splice_flash_rejects_non_enum_values(bad_mode: object) -> None:
+    with pytest.raises(InvalidOptionError, match="splice_flash"):
+        RenderOptions(splice_flash=bad_mode)  # type: ignore[arg-type]

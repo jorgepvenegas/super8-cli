@@ -1,7 +1,7 @@
 # Master Plan — Super 8 Look Refinement
 
 - Plan ID: `super8-look-refinement`
-- Master version: 5
+- Master version: 6
 - Status: active
 - Created: 2026-12-12
 - Source: https://github.com/jorgepvenegas/super8-cli/issues/2
@@ -33,8 +33,8 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — Resolution presets (`480p`, `720p` default, `1080p`) work across `crop`, `pillarbox`, and `original` aspect modes with verified even dimensions (`640x480`, `960x720`, `1440x1080` for 4:3; short-edge cap `480`/`720`/`1080` for `original`) and proportionally scaled spatial filters (`halation_radius`, `weave_amplitude`, `unsharp`), while keeping `RenderOptions` backwards compatible (`960x720` default) — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k resolution`
-- [ ] D2 — Film stock presets (`kodachrome`, `ektachrome`, `trix`), halation expressions, and rounded-gate/sprocket border proportions are calibrated to physical Super 8 geometry while preserving stock separation and strict `trix` monochrome neutrality — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py`
+- [x] D1 — Resolution presets (`480p`, `720p` default, `1080p`) work across `crop`, `pillarbox`, and `original` aspect modes with verified even dimensions (`640x480`, `960x720`, `1440x1080` for 4:3; short-edge cap `480`/`720`/`1080` for `original`) and proportionally scaled spatial filters (`halation_radius`, `weave_amplitude`, `unsharp`), while keeping `RenderOptions` backwards compatible (`960x720` default) — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k resolution`
+- [x] D2 — Film stock presets (`kodachrome`, `ektachrome`, `trix`), halation expressions, and rounded-gate/sprocket border proportions are calibrated to physical Super 8 geometry while preserving stock separation and strict `trix` monochrome neutrality — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py`
 - [ ] D3 — Opt-in procedural film wear (`--wear 0.0..1.0`, default `0.0`) renders lightweight, deterministic sparse dust specks and intermittent vertical emulsion scratches when `> 0.0`, emits zero wear filter nodes when `0.0`, and preserves strict monochrome neutrality on `trix` — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k wear`
 - [ ] D4 — Opt-in splice flash transitions (`--splice-flash none|start|end|both`, default `none`) produce brief overexposure light-leak flashes (warm white/amber on color stocks, neutral white on `trix`) at clip boundaries without breaking clip duration, audio sync, or mid-clip still preview scrubbing — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k splice_flash`
 - [ ] D5 — Core `super8` CLI exposes `--resolution`, `--wear`, and `--splice-flash` with full validation, end-to-end FFmpeg integration coverage, and updated `README.md` matching `super8 --help` — verify: `uv run pytest tests/test_cli.py tests/test_render_integration.py && uv run super8 --help`
@@ -77,8 +77,8 @@ flowchart LR
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Resolution Presets, Spatial Scaling, and Visual Calibration | Add 480p/720p/1080p resolution presets, proportional spatial filter scaling, and calibrated stock/halation/border proportions with tests. | none | in_progress | [plan](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
-| P2 | Procedural Film Wear and Splice Flash Transitions | Add opt-in procedural dust/scratch wear (zero overhead at 0.0) and start/end splice flashes preserving duration, audio sync, and Tri-X neutrality. | P1 | planned | pending |
+| P1 | Resolution Presets, Spatial Scaling, and Visual Calibration | Add 480p/720p/1080p resolution presets, proportional spatial filter scaling, and calibrated stock/halation/border proportions with tests. | none | done | [plan](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
+| P2 | Procedural Film Wear and Splice Flash Transitions | Add opt-in procedural dust/scratch wear (zero overhead at 0.0) and start/end splice flashes preserving duration, audio sync, and Tri-X neutrality. | P1 | in_progress | [plan](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md) |
 | P3 | CLI Flags, End-to-End Integration Tests, and Docs | Expose --resolution, --wear, and --splice-flash in super8 CLI with end-to-end FFmpeg integration tests and updated README matching --help. | P2 | planned | pending |
 | P4 | Local Web Studio Integration | Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency. | P3 | planned | pending |
 
@@ -103,6 +103,7 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
+| L1 | 2026-12-12 | P1 | P1 | Basing _build_border_mask_chain margins and sprocket sizing on min(width, height) with physical Super 8 1.14/0.91 ratio preserves perforation shape across 4:3, 16:9, and vertical 9:16 frames. | note | Applied in P1 filtergraph calibration; no plan change required. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -118,12 +119,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | f293328 | [report](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P1
-- Last verdict: none
-- Next action: Auto-approve P1 (`--yolo`) and delegate P1 implementation to subagent worker.
+- Current phase: P2
+- Last verdict: addressed
+- Next action: Write P2 phase plan (`Procedural Film Wear and Splice Flash Transitions`), auto-approve (`--yolo`), and delegate to worker.
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/6
 - Last updated: 2026-12-12

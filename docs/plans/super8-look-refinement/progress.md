@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-12 · master v5 · active · 0/4 phases done
+Updated 2026-12-12 · master v6 · active · 1/4 phases done
 
 ## What this is
 
@@ -10,20 +10,21 @@ Give `super8` CLI and `super8-ui` local studio users authentic, configurable Sup
 
 ## Where it stands
 
-- **Ready — P1 Resolution Presets, Spatial Scaling, and Visual Calibration**: Add 480p/720p/1080p resolution presets, proportional spatial filter scaling, and calibrated stock/halation/border proportions with tests.
-- **Planned — P2 Procedural Film Wear and Splice Flash Transitions**: Add opt-in procedural dust/scratch wear (zero overhead at 0.0) and start/end splice flashes preserving duration, audio sync, and Tri-X neutrality.
+- **Done — P1 Resolution Presets, Spatial Scaling, and Visual Calibration**: Added `480p`/`720p`/`1080p` resolution presets, resolution-invariant spatial filter scaling (`min(width, height) / 720.0`), and calibrated stock curves, halation LUTs, and…
+- **Ready — P2 Procedural Film Wear and Splice Flash Transitions**: Add opt-in procedural dust/scratch wear (zero overhead at 0.0) and start/end splice flashes preserving duration, audio sync, and Tri-X neutrality.
 - **Planned — P3 CLI Flags, End-to-End Integration Tests, and Docs**: Expose --resolution, --wear, and --splice-flash in super8 CLI with end-to-end FFmpeg integration tests and updated README matching --help.
 - **Planned — P4 Local Web Studio Integration**: Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency.
 
 ## Needs you
 
-- Auto-approve P1 (`--yolo`) and delegate P1 implementation to subagent worker.
+- Write P2 phase plan (`Procedural Film Wear and Splice Flash Transitions`), auto-approve (`--yolo`), and delegate to worker.
 - Risk R1: Procedural dust/scratch FFmpeg filter expressions must avoid per-frame full-frame `geq` overhead and stay deterministic and chroma-neutral… (open)
 - Risk R2: Tail splice flash requires knowing effective clip duration (accounting for `preview_start` and `preview_seconds`); must degrade safely when… (open)
 
 ## Proof
 
-- Definition of done: 0/7 checked. Pending: D1, D2, D3, D4, D5, D6, D7.
+- Definition of done: 2/7 checked. Pending: D3, D4, D5, D6, D7.
+- P1 proof: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k resolution && uv run pytest` exited 0 (35 files formatted, ruff clean, mypy clean across 23 files, 20 resolution tests passed, 135 total tests passed).
 
 ## Decisions worth knowing
 
@@ -37,3 +38,4 @@ Give `super8` CLI and `super8-ui` local studio users authentic, configurable Sup
 
 - [Master plan](master.md)
 - [P1 phase plan](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md)
+- [P2 phase plan](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md)

@@ -35,6 +35,15 @@ class AspectMode(StrEnum):
     ORIGINAL = "original"
 
 
+class SpliceFlashMode(StrEnum):
+    """Opt-in overexposure light-leak flash placement at clip boundaries."""
+
+    NONE = "none"
+    START = "start"
+    END = "end"
+    BOTH = "both"
+
+
 class Resolution(StrEnum):
     """Supported Super 8 output resolution presets (4:3 nominal or short-edge cap)."""
 
@@ -198,6 +207,8 @@ class RenderOptions:
     preview_seconds: float | None = None
     preview_start: float = 0.0
     overwrite: bool = False
+    wear: float = 0.0
+    splice_flash: SpliceFlashMode = SpliceFlashMode.NONE
 
     def __post_init__(self) -> None:
         if not isinstance(self.stock, FilmStock):
@@ -206,6 +217,10 @@ class RenderOptions:
             raise InvalidOptionError(f"audio must be an AudioMode, got {self.audio!r}.")
         if not isinstance(self.aspect, AspectMode):
             raise InvalidOptionError(f"aspect must be an AspectMode, got {self.aspect!r}.")
+        if not isinstance(self.splice_flash, SpliceFlashMode):
+            raise InvalidOptionError(
+                f"splice_flash must be a SpliceFlashMode, got {self.splice_flash!r}."
+            )
         if not _is_strict_int(self.fps) or self.fps <= 0:
             raise InvalidOptionError(f"fps must be a positive integer, got {self.fps!r}.")
         if (
@@ -214,6 +229,12 @@ class RenderOptions:
             or not (0.0 <= self.grain <= 2.0)
         ):
             raise InvalidOptionError(f"grain must be between 0.0 and 2.0, got {self.grain!r}.")
+        if (
+            isinstance(self.wear, bool)
+            or not math.isfinite(self.wear)
+            or not (0.0 <= self.wear <= 1.0)
+        ):
+            raise InvalidOptionError(f"wear must be between 0.0 and 1.0, got {self.wear!r}.")
         if not _is_strict_int(self.width) or self.width <= 0 or self.width % 2 != 0:
             raise InvalidOptionError(f"width must be a positive even integer, got {self.width!r}.")
         if not _is_strict_int(self.height) or self.height <= 0 or self.height % 2 != 0:
