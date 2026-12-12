@@ -9,7 +9,7 @@
 - Mode: standard
 - Mode authorized by: none
 - Owner: coordinator
-- Plan directory: `docs/plans/super8-cli`
+- Plan directory: `docs/plans/archive/super8-cli`
 - Branch: `plan/super8-cli`
 - History: per-phase
 
