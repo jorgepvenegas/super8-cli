@@ -9,7 +9,7 @@
 - Mode: yolo
 - Mode authorized by: user, 2026-12-12
 - Owner: coordinator
-- Plan directory: `docs/plans/super8-look-refinement`
+- Plan directory: `docs/plans/archive/super8-look-refinement`
 - Branch: `plan/super8-look-refinement`
 - History: per-phase
 
