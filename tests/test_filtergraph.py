@@ -6,10 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from super8.errors import OutputExistsError
+from super8.errors import InvalidOptionError, OutputExistsError
+from super8.ffmpeg import probe_media, run_ffmpeg
 from super8.filtergraph import (
     build_ffmpeg_command,
     build_filter_complex,
+    build_preview_frame_command,
     resolve_output_dimensions,
 )
 from super8.models import (
@@ -20,7 +22,13 @@ from super8.models import (
     RenderOptions,
     get_preset,
 )
-from super8.pipeline import RenderResult, render_video
+from super8.pipeline import (
+    PreviewFrameResult,
+    RenderResult,
+    clamp_preview_timestamp,
+    render_preview_frame,
+    render_video,
+)
 
 
 def _sample_media(*, has_audio: bool = True) -> MediaInfo:
@@ -363,3 +371,166 @@ def test_aspect_original_preserves_aspect_ratio_capped_at_720p_short_edge(
     assert "pad=" not in fc
     assert f"crop={expected_w}:{expected_h}:x=" in fc
     assert f"color=c=black:s={expected_w}x{expected_h}:d=1:r=1" in fc
+
+
+def test_build_preview_frame_command_styled_reuses_exact_filter_complex_with_no_audio() -> None:
+    media = _sample_media(has_audio=True)
+    for stock in FilmStock:
+        for aspect in AspectMode:
+            options = RenderOptions(
+                stock=stock,
+                aspect=aspect,
+                audio=AudioMode.VINTAGE,
+                border=True,
+                overwrite=True,
+            )
+            cmd = build_preview_frame_command(
+                "in.mp4",
+                "frame.jpg",
+                options,
+                media,
+                timestamp=3.25,
+                styled=True,
+            )
+            expected_fc = build_filter_complex(
+                options, get_preset(stock), has_audio=False, media_info=media
+            )
+
+            assert _extract_filter_complex(cmd) == expected_fc
+            assert cmd.index("-ss") < cmd.index("-i")
+            assert cmd[cmd.index("-ss") + 1] == "3.25"
+            assert cmd[cmd.index("-frames:v") + 1] == "1"
+            assert cmd[cmd.index("-c:v") + 1] == "mjpeg"
+            assert "-an" in cmd
+            assert "[0:a" not in expected_fc
+            assert "[aout]" not in expected_fc
+            assert "anoisesrc" not in expected_fc
+
+
+@pytest.mark.parametrize("aspect", [AspectMode.CROP, AspectMode.PILLARBOX, AspectMode.ORIGINAL])
+def test_build_preview_frame_command_original_matches_aspect_without_super8_effects(
+    aspect: AspectMode,
+) -> None:
+    media = _sample_media(has_audio=True)
+    options = RenderOptions(
+        stock=FilmStock.TRIX,
+        aspect=aspect,
+        border=True,
+        grain=1.5,
+        audio=AudioMode.VINTAGE,
+    )
+    cmd = build_preview_frame_command(
+        "in.mp4",
+        "before.jpg",
+        options,
+        media,
+        timestamp=0.0,
+        styled=False,
+    )
+    fc = _extract_filter_complex(cmd)
+    target_w, target_h = resolve_output_dimensions(options, media)
+
+    assert "-ss" not in cmd
+    assert cmd[cmd.index("-frames:v") + 1] == "1"
+    assert "-an" in cmd
+    assert f"scale={target_w}:{target_h}" in fc
+    if aspect is AspectMode.CROP:
+        assert "force_original_aspect_ratio=increase" in fc
+        assert f"crop={target_w}:{target_h}" in fc
+    elif aspect is AspectMode.PILLARBOX:
+        assert "force_original_aspect_ratio=decrease" in fc
+        assert f"pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2:color=black" in fc
+    else:
+        assert "force_original_aspect_ratio" not in fc
+        assert "pad=" not in fc
+
+    for forbidden in (
+        "colorbalance=",
+        "colorchannelmixer=",
+        "lutrgb=",
+        "gblur=",
+        "noise=",
+        "vignette=",
+        "geq=",
+        "overlay=",
+        "sin(2*PI*t",
+        "anoisesrc",
+    ):
+        assert forbidden not in fc
+
+
+def test_build_preview_frame_command_rejects_invalid_timestamp_and_quality() -> None:
+    media = _sample_media()
+    options = RenderOptions()
+    with pytest.raises(InvalidOptionError, match="timestamp"):
+        build_preview_frame_command("in.mp4", "out.jpg", options, media, timestamp=-0.1)
+    with pytest.raises(InvalidOptionError, match="timestamp"):
+        build_preview_frame_command("in.mp4", "out.jpg", options, media, timestamp=float("nan"))
+    with pytest.raises(InvalidOptionError, match="quality"):
+        build_preview_frame_command("in.mp4", "out.jpg", options, media, quality=0)
+    with pytest.raises(InvalidOptionError, match="quality"):
+        build_preview_frame_command("in.mp4", "out.jpg", options, media, quality=32)
+
+
+def test_clamp_preview_timestamp_bounds() -> None:
+    assert clamp_preview_timestamp(-2.0, 10.0) == 0.0
+    assert clamp_preview_timestamp(0.0, 10.0) == 0.0
+    assert clamp_preview_timestamp(4.5, 10.0) == 4.5
+    assert clamp_preview_timestamp(10.0, 10.0) == pytest.approx(9.95)
+    assert clamp_preview_timestamp(25.0, 2.0) == pytest.approx(1.95)
+    assert clamp_preview_timestamp(1.0, 0.02) == 0.0
+    assert clamp_preview_timestamp(1.0, 0.0) == 0.0
+    with pytest.raises(InvalidOptionError, match="timestamp"):
+        clamp_preview_timestamp(float("inf"), 10.0)
+
+
+def test_render_preview_frame_clamps_timestamp_and_writes_valid_jpeg(tmp_path: Path) -> None:
+    clip = tmp_path / "clip.mp4"
+    run_ffmpeg(
+        [
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=duration=0.6:size=640x360:rate=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(clip),
+        ]
+    )
+    info = probe_media(clip)
+
+    styled_out = tmp_path / "styled.jpg"
+    original_out = tmp_path / "original.jpg"
+    options = RenderOptions(stock=FilmStock.KODACHROME, aspect=AspectMode.CROP, overwrite=True)
+
+    styled_result = render_preview_frame(
+        clip, styled_out, options, timestamp=99.0, styled=True, media_info=info
+    )
+    original_result = render_preview_frame(
+        clip, original_out, options, timestamp=99.0, styled=False, media_info=info
+    )
+
+    assert isinstance(styled_result, PreviewFrameResult)
+    assert styled_result.styled is True
+    assert styled_result.timestamp == pytest.approx(max(0.0, info.duration - 0.05))
+    assert original_result.styled is False
+    assert original_result.timestamp == styled_result.timestamp
+
+    styled_bytes = styled_out.read_bytes()
+    original_bytes = original_out.read_bytes()
+    assert styled_bytes.startswith(b"\xff\xd8\xff")
+    assert original_bytes.startswith(b"\xff\xd8\xff")
+    assert styled_bytes != original_bytes
+
+    styled_info = probe_media(styled_out)
+    original_info = probe_media(original_out)
+    assert (styled_info.width, styled_info.height) == (960, 720)
+    assert (original_info.width, original_info.height) == (960, 720)

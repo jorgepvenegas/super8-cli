@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+from super8.errors import InvalidOptionError
 from super8.models import (
     AspectMode,
     AudioMode,
@@ -39,6 +40,25 @@ def resolve_output_dimensions(
     return _round_even(src_w), _round_even(src_h)
 
 
+def _build_aspect_filters(aspect: AspectMode, width: int, height: int) -> list[str]:
+    if aspect is AspectMode.CROP:
+        return [
+            f"scale={width}:{height}:force_original_aspect_ratio=increase",
+            f"crop={width}:{height}",
+            "setsar=1",
+        ]
+    if aspect is AspectMode.PILLARBOX:
+        return [
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+        ]
+    return [
+        f"scale={width}:{height}",
+        "setsar=1",
+    ]
+
+
 def _build_framing_filters(
     options: RenderOptions, preset: StockPreset, width: int, height: int
 ) -> list[str]:
@@ -47,24 +67,7 @@ def _build_framing_filters(
     overscale_w = width + 2 * weave_margin
     overscale_h = height + 2 * weave_margin
 
-    if options.aspect is AspectMode.CROP:
-        filters = [
-            f"scale={overscale_w}:{overscale_h}:force_original_aspect_ratio=increase",
-            f"crop={overscale_w}:{overscale_h}",
-            "setsar=1",
-        ]
-    elif options.aspect is AspectMode.PILLARBOX:
-        filters = [
-            f"scale={overscale_w}:{overscale_h}:force_original_aspect_ratio=decrease",
-            f"pad={overscale_w}:{overscale_h}:(ow-iw)/2:(oh-ih)/2:color=black",
-            "setsar=1",
-        ]
-    else:
-        filters = [
-            f"scale={overscale_w}:{overscale_h}",
-            "setsar=1",
-        ]
-
+    filters = _build_aspect_filters(options.aspect, overscale_w, overscale_h)
     filters.append(f"fps={options.fps}")
 
     if weave_margin > 0:
@@ -311,6 +314,70 @@ def build_ffmpeg_command(
             "-movflags",
             "+faststart",
             *audio_args,
+            str(output_path),
+        ]
+    )
+    return command
+
+
+def build_preview_frame_command(
+    input_path: Path | str,
+    output_path: Path | str,
+    options: RenderOptions,
+    media_info: MediaInfo,
+    *,
+    timestamp: float = 0.0,
+    styled: bool = True,
+    quality: int = 3,
+) -> list[str]:
+    """Build a deterministic FFmpeg command to render a single JPEG preview frame."""
+    if isinstance(timestamp, bool) or not math.isfinite(timestamp) or timestamp < 0.0:
+        raise InvalidOptionError(f"timestamp must be a finite number >= 0.0, got {timestamp!r}.")
+    if isinstance(quality, bool) or not isinstance(quality, int) or not (1 <= quality <= 31):
+        raise InvalidOptionError(f"quality must be an integer between 1 and 31, got {quality!r}.")
+
+    if styled:
+        preset = get_preset(options.stock)
+        filter_complex = build_filter_complex(
+            options, preset, has_audio=False, media_info=media_info
+        )
+    else:
+        target_w, target_h = resolve_output_dimensions(options, media_info)
+        aspect_filters = [
+            *_build_aspect_filters(options.aspect, target_w, target_h),
+            "format=yuv420p",
+        ]
+        filter_complex = f"[0:v]{','.join(aspect_filters)}{_VIDEO_OUT_LABEL}"
+
+    command: list[str] = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y" if options.overwrite else "-n",
+    ]
+    if timestamp > 0.0:
+        command.extend(["-ss", f"{timestamp:g}"])
+
+    command.extend(
+        [
+            "-i",
+            str(input_path),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            _VIDEO_OUT_LABEL,
+            "-frames:v",
+            "1",
+            "-c:v",
+            "mjpeg",
+            "-q:v",
+            str(quality),
+            "-f",
+            "image2",
+            "-update",
+            "1",
+            "-an",
             str(output_path),
         ]
     )
