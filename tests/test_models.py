@@ -13,7 +13,10 @@ from super8 import (
     FilmStock,
     InvalidOptionError,
     RenderOptions,
+    Resolution,
+    dimensions_for_resolution,
     get_preset,
+    resolution_for_dimensions,
 )
 
 
@@ -125,3 +128,31 @@ def test_render_options_accepts_boundary_values() -> None:
     max_grain = RenderOptions(grain=2.0, crf=51)
     assert max_grain.grain == 2.0
     assert max_grain.crf == 51
+
+
+def test_resolution_presets_map_canonical_dimensions_and_round_trip() -> None:
+    assert list(Resolution) == [Resolution.R480P, Resolution.R720P, Resolution.R1080P]
+    assert [res.value for res in Resolution] == ["480p", "720p", "1080p"]
+
+    expected = {
+        Resolution.R480P: (640, 480),
+        Resolution.R720P: (960, 720),
+        Resolution.R1080P: (1440, 1080),
+    }
+    for res, dims in expected.items():
+        assert res.dimensions == dims
+        assert dimensions_for_resolution(res) == dims
+        assert dimensions_for_resolution(f" {res.value.upper()} ") == dims
+        assert resolution_for_dimensions(*dims) is res
+
+    assert resolution_for_dimensions(1280, 720) is None
+    assert resolution_for_dimensions(800, 600) is None
+
+    default_opts = RenderOptions()
+    assert resolution_for_dimensions(default_opts.width, default_opts.height) is Resolution.R720P
+
+
+@pytest.mark.parametrize("raw_resolution", ["360p", "4k", "720", ""])
+def test_resolution_rejects_unknown_value(raw_resolution: str) -> None:
+    with pytest.raises(InvalidOptionError, match="Unknown resolution"):
+        dimensions_for_resolution(raw_resolution)

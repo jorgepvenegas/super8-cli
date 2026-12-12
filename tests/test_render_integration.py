@@ -9,7 +9,14 @@ import pytest
 
 from super8.errors import OutputExistsError
 from super8.ffmpeg import find_binary, probe_media, run_ffmpeg
-from super8.models import AspectMode, AudioMode, FilmStock, RenderOptions
+from super8.models import (
+    AspectMode,
+    AudioMode,
+    FilmStock,
+    RenderOptions,
+    Resolution,
+    dimensions_for_resolution,
+)
 from super8.pipeline import render_video
 
 
@@ -315,3 +322,116 @@ def test_render_aspect_original_preserves_16_9_and_vertical_9_16(
     )
     vertical_info = probe_media(vertical_out)
     assert (vertical_info.width, vertical_info.height) == (720, 1280)
+
+
+def test_render_resolution_presets_480p_and_1080p_border_and_trix_neutrality(
+    sample_color_audio_clip: Path, tmp_path: Path
+) -> None:
+    # 480p 4:3 crop with border: verify exact dimensions, dark corners, and illuminated sprocket.
+    w480, h480 = dimensions_for_resolution(Resolution.R480P)
+    out_480 = tmp_path / "koda_480p.mp4"
+    render_video(
+        sample_color_audio_clip,
+        out_480,
+        RenderOptions(
+            stock=FilmStock.KODACHROME,
+            width=w480,
+            height=h480,
+            border=True,
+            grain=0.0,
+            audio=AudioMode.SILENT,
+            preview_seconds=0.3,
+        ),
+    )
+    info_480 = probe_media(out_480)
+    assert (info_480.width, info_480.height) == (640, 480)
+    assert info_480.video_codec == "h264"
+
+    rgb_480 = _decode_first_frame_rgb(out_480, 640, 480)
+    for cx, cy in ((4, 4), (635, 4), (4, 475), (635, 475)):
+        assert _luminance(_pixel_rgb(rgb_480, 640, cx, cy)) < 25.0
+    assert _luminance(_pixel_rgb(rgb_480, 640, 28, 80)) < 25.0
+    assert _luminance(_pixel_rgb(rgb_480, 640, 28, 240)) > 180.0
+
+    # 480p original aspect preserves 16:9 with short-edge cap at 480.
+    out_480_orig = tmp_path / "orig_480p.mp4"
+    render_video(
+        sample_color_audio_clip,
+        out_480_orig,
+        RenderOptions(
+            aspect=AspectMode.ORIGINAL,
+            width=w480,
+            height=h480,
+            audio=AudioMode.SILENT,
+            preview_seconds=0.3,
+        ),
+    )
+    info_480_orig = probe_media(out_480_orig)
+    assert (info_480_orig.width, info_480_orig.height) == (854, 480)
+
+    # 1080p Tri-X with border: verify dimensions, sprocket geometry, and monochrome neutrality.
+    w1080, h1080 = dimensions_for_resolution(Resolution.R1080P)
+    out_1080 = tmp_path / "trix_1080p.mp4"
+    render_video(
+        sample_color_audio_clip,
+        out_1080,
+        RenderOptions(
+            stock=FilmStock.TRIX,
+            width=w1080,
+            height=h1080,
+            border=True,
+            audio=AudioMode.SILENT,
+            preview_seconds=0.3,
+        ),
+    )
+    info_1080 = probe_media(out_1080)
+    assert (info_1080.width, info_1080.height) == (1440, 1080)
+    assert info_1080.video_codec == "h264"
+
+    rgb_1080 = _decode_first_frame_rgb(out_1080, 1440, 1080)
+    for cx, cy in ((6, 6), (1433, 6), (6, 1073), (1433, 1073)):
+        assert _luminance(_pixel_rgb(rgb_1080, 1440, cx, cy)) < 25.0
+    assert _luminance(_pixel_rgb(rgb_1080, 1440, 64, 180)) < 25.0
+    assert _luminance(_pixel_rgb(rgb_1080, 1440, 64, 540)) > 180.0
+
+    # Sample across the entire 1080p Tri-X frame to confirm strict chroma neutrality.
+    max_spread = max(
+        max(rgb_1080[i], rgb_1080[i + 1], rgb_1080[i + 2])
+        - min(rgb_1080[i], rgb_1080[i + 1], rgb_1080[i + 2])
+        for i in range(0, len(rgb_1080), 27)
+    )
+    assert max_spread <= 8
+
+
+def test_calibrated_stocks_differentiate_warm_kodachrome_and_cool_ektachrome(
+    sample_color_audio_clip: Path, tmp_path: Path
+) -> None:
+    w480, h480 = dimensions_for_resolution(Resolution.R480P)
+    koda_out = tmp_path / "koda_grade.mp4"
+    ekta_out = tmp_path / "ekta_grade.mp4"
+
+    for stock, out_path in (
+        (FilmStock.KODACHROME, koda_out),
+        (FilmStock.EKTACHROME, ekta_out),
+    ):
+        render_video(
+            sample_color_audio_clip,
+            out_path,
+            RenderOptions(
+                stock=stock,
+                width=w480,
+                height=h480,
+                border=False,
+                grain=0.0,
+                audio=AudioMode.SILENT,
+                preview_seconds=0.3,
+            ),
+        )
+
+    def mean_red_minus_blue(raw_rgb: bytes) -> float:
+        diffs = [raw_rgb[i] - raw_rgb[i + 2] for i in range(0, len(raw_rgb), 15)]
+        return sum(diffs) / len(diffs)
+
+    koda_warmth = mean_red_minus_blue(_decode_first_frame_rgb(koda_out, w480, h480))
+    ekta_warmth = mean_red_minus_blue(_decode_first_frame_rgb(ekta_out, w480, h480))
+    assert koda_warmth > ekta_warmth + 10.0

@@ -17,10 +17,23 @@ from super8.models import (
 
 _VIDEO_OUT_LABEL = "[vout]"
 _AUDIO_OUT_LABEL = "[aout]"
+_REFERENCE_SHORT_EDGE = 720.0
+_SPROCKET_ASPECT_RATIO = 1.14 / 0.91  # Physical Super 8 perforation: 1.14mm H x 0.91mm W.
 
 
 def _round_even(value: float) -> int:
     return max(2, round(value / 2.0) * 2)
+
+
+def _spatial_scale(width: int, height: int) -> float:
+    """Return spatial filter scale relative to the 720p short-edge baseline."""
+    return min(width, height) / _REFERENCE_SHORT_EDGE
+
+
+def _build_unsharp_filter(scale: float) -> str:
+    """Build resolution-scaled vintage optical softening filter with odd kernel in [3, 13]."""
+    matrix = max(3, min(13, 2 * round(2.0 * scale) + 1))
+    return f"unsharp={matrix}:{matrix}:-0.35:{matrix}:{matrix}:-0.20"
 
 
 def resolve_output_dimensions(
@@ -60,9 +73,9 @@ def _build_aspect_filters(aspect: AspectMode, width: int, height: int) -> list[s
 
 
 def _build_framing_filters(
-    options: RenderOptions, preset: StockPreset, width: int, height: int
+    options: RenderOptions, preset: StockPreset, width: int, height: int, *, scale: float
 ) -> list[str]:
-    weave_amp = max(0.0, preset.weave_amplitude)
+    weave_amp = max(0.0, preset.weave_amplitude * scale)
     weave_margin = math.ceil(weave_amp) if weave_amp > 0.0 else 0
     overscale_w = width + 2 * weave_margin
     overscale_h = height + 2 * weave_margin
@@ -95,14 +108,14 @@ def _build_rgb_grade_filter(preset: StockPreset) -> str:
 
 def _build_halation_lut(monochrome: bool) -> str:
     if monochrome:
-        expr = r"clip((val-185)*2.2\,0\,255)"
+        expr = r"clip((val-190)*2.4\,0\,255)"
         return f"lutrgb=r={expr}:g={expr}:b={expr}"
-    # Red scatters deepest through film emulsion, giving warm halation on color stocks.
+    # Red scatters deepest through film emulsion, giving warm red-amber halation on color stocks.
     return (
         r"lutrgb="
-        r"r=clip((val-175)*2.6\,0\,255):"
-        r"g=clip((val-195)*1.8\,0\,255):"
-        r"b=clip((val-215)*1.1\,0\,255)"
+        r"r=clip((val-170)*2.8\,0\,255):"
+        r"g=clip((val-200)*1.6\,0\,255):"
+        r"b=clip((val-230)*0.7\,0\,255)"
     )
 
 
@@ -124,40 +137,59 @@ def _build_grain_filter(options: RenderOptions, preset: StockPreset) -> str | No
 
 def _build_border_mask_chain(width: int, height: int, *, monochrome: bool) -> str:
     """Build a single-frame RGBA rounded-gate + left sprocket perforation mask."""
-    left_margin = max(8, round(width * 0.075))
-    right_margin = max(4, round(width * 0.030))
-    tb_margin = max(4, round(height * 0.035))
+    short_edge = min(width, height)
+    scale = _spatial_scale(width, height)
+
+    # Scale gate margins and perforation off short_edge so Super 8 proportions stay consistent
+    # across 4:3, 16:9, and vertical 9:16 frames.
+    left_margin = max(8, min(width // 4, round(short_edge * 0.112)))
+    right_margin = max(4, min(width // 8, round(short_edge * 0.028)))
+    tb_margin = max(4, min(height // 8, round(short_edge * 0.038)))
 
     x0 = left_margin
     x1 = width - right_margin
     y0 = tb_margin
     y1 = height - tb_margin
-    aperture_r = max(2, min(round(min(width, height) * 0.045), (x1 - x0) // 4, (y1 - y0) // 4))
+    aperture_r = max(2, min(round(short_edge * 0.035), (x1 - x0) // 4, (y1 - y0) // 4))
 
-    sx0 = max(1, round(width * 0.010))
-    sx1 = max(sx0 + 4, min(left_margin - 2, round(width * 0.052)))
-    sy0 = round(height * 0.415)
-    sy1 = max(sy0 + 4, round(height * 0.585))
+    sprocket_gap = max(2, round(left_margin * 0.16))
+    sprocket_w = max(4, round(left_margin * 0.62))
+    sx1 = max(5, left_margin - sprocket_gap)
+    sx0 = max(1, sx1 - sprocket_w)
+    if sx1 < sx0 + 4:
+        sx1 = sx0 + 4
+    sprocket_h = max(4, round((sx1 - sx0) * _SPROCKET_ASPECT_RATIO))
+    sprocket_h = min(sprocket_h, max(4, (y1 - y0) // 2))
+    sy0 = (height - sprocket_h) // 2
+    sy1 = sy0 + sprocket_h
     sprocket_r = max(
         1,
         min(
-            round(min(sx1 - sx0, sy1 - sy0) * 0.28),
-            (sx1 - sx0) // 2 - 1,
-            (sy1 - sy0) // 2 - 1,
+            round(min(sx1 - sx0, sy1 - sy0) * 0.18),
+            max(1, (sx1 - sx0) // 2 - 1),
+            max(1, (sy1 - sy0) // 2 - 1),
         ),
     )
 
+    sprocket_feather = max(1.0, 1.5 * scale)
     sprocket_dist = (
         rf"hypot(X-clip(X\,{sx0 + sprocket_r}\,{sx1 - sprocket_r})\,"
         rf"Y-clip(Y\,{sy0 + sprocket_r}\,{sy1 - sprocket_r}))"
     )
-    sprocket_mask = rf"clip((({sprocket_r + 1})-{sprocket_dist})*0.5\,0\,1)"
+    sprocket_mask = (
+        rf"clip((({sprocket_r + sprocket_feather / 2:.2f})-{sprocket_dist})"
+        rf"/{sprocket_feather:.2f}\,0\,1)"
+    )
 
+    gate_feather = max(1.5, 2.5 * scale)
+    alpha_slope = 255.0 / gate_feather
     gate_dist = (
         rf"hypot(X-clip(X\,{x0 + aperture_r}\,{x1 - aperture_r})\,"
         rf"Y-clip(Y\,{y0 + aperture_r}\,{y1 - aperture_r}))"
     )
-    alpha_expr = rf"clip(({gate_dist}-({aperture_r - 2}))*85\,0\,255)"
+    alpha_expr = (
+        rf"clip(({gate_dist}-({aperture_r - gate_feather / 2:.2f}))*{alpha_slope:.2f}\,0\,255)"
+    )
 
     matte_level = 8
     # Keep monochrome borders chroma-neutral so Tri-X output remains strictly grayscale.
@@ -203,10 +235,11 @@ def build_filter_complex(
     """Build the deterministic FFmpeg -filter_complex graph for Super 8 emulation."""
     chains: list[str] = []
     target_w, target_h = resolve_output_dimensions(options, media_info)
+    scale = _spatial_scale(target_w, target_h)
 
     pre_halation = [
-        *_build_framing_filters(options, preset, target_w, target_h),
-        "unsharp=5:5:-0.35:5:5:-0.20",
+        *_build_framing_filters(options, preset, target_w, target_h, scale=scale),
+        _build_unsharp_filter(scale),
         "format=gbrp",
         _build_rgb_grade_filter(preset),
     ]
@@ -234,10 +267,10 @@ def build_filter_complex(
         post_halation.append("format=yuv420p")
 
     if preset.halation_strength > 0.0 and preset.halation_radius > 0.0:
+        halation_sigma = max(0.5, preset.halation_radius * scale)
         chains.append(f"[0:v]{','.join(pre_halation)},split=2[base][hisrc]")
         chains.append(
-            f"[hisrc]{_build_halation_lut(preset.monochrome)},"
-            f"gblur=sigma={preset.halation_radius:.2f}[hi]"
+            f"[hisrc]{_build_halation_lut(preset.monochrome)},gblur=sigma={halation_sigma:.2f}[hi]"
         )
         blend = f"blend=all_mode=screen:all_opacity={preset.halation_strength:.3f}"
         chains.append(f"[base][hi]{blend},{','.join(post_halation)}{video_end_label}")

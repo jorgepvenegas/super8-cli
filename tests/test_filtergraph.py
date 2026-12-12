@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,8 @@ from super8.models import (
     FilmStock,
     MediaInfo,
     RenderOptions,
+    Resolution,
+    dimensions_for_resolution,
     get_preset,
 )
 from super8.pipeline import (
@@ -534,3 +537,119 @@ def test_render_preview_frame_clamps_timestamp_and_writes_valid_jpeg(tmp_path: P
     original_info = probe_media(original_out)
     assert (styled_info.width, styled_info.height) == (960, 720)
     assert (original_info.width, original_info.height) == (960, 720)
+
+
+@pytest.mark.parametrize(
+    ("resolution", "aspect", "src_size", "expected_size"),
+    [
+        (Resolution.R480P, AspectMode.CROP, (3840, 2160), (640, 480)),
+        (Resolution.R720P, AspectMode.CROP, (3840, 2160), (960, 720)),
+        (Resolution.R1080P, AspectMode.CROP, (3840, 2160), (1440, 1080)),
+        (Resolution.R480P, AspectMode.PILLARBOX, (1920, 1080), (640, 480)),
+        (Resolution.R720P, AspectMode.PILLARBOX, (1920, 1080), (960, 720)),
+        (Resolution.R1080P, AspectMode.PILLARBOX, (1920, 1080), (1440, 1080)),
+        (Resolution.R480P, AspectMode.ORIGINAL, (3840, 2160), (854, 480)),
+        (Resolution.R720P, AspectMode.ORIGINAL, (3840, 2160), (1280, 720)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (3840, 2160), (1920, 1080)),
+        (Resolution.R480P, AspectMode.ORIGINAL, (2160, 3840), (480, 854)),
+        (Resolution.R720P, AspectMode.ORIGINAL, (2160, 3840), (720, 1280)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (2160, 3840), (1080, 1920)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (640, 360), (640, 360)),
+    ],
+)
+def test_resolution_presets_produce_even_dimensions_across_aspect_modes(
+    resolution: Resolution,
+    aspect: AspectMode,
+    src_size: tuple[int, int],
+    expected_size: tuple[int, int],
+) -> None:
+    width, height = dimensions_for_resolution(resolution)
+    options = RenderOptions(aspect=aspect, width=width, height=height, border=True)
+    media = MediaInfo(
+        width=src_size[0],
+        height=src_size[1],
+        fps=30.0,
+        duration=4.0,
+        has_audio=False,
+        video_codec="h264",
+    )
+
+    out_w, out_h = resolve_output_dimensions(options, media)
+    assert (out_w, out_h) == expected_size
+    assert out_w % 2 == 0
+    assert out_h % 2 == 0
+
+    fc = build_filter_complex(
+        options, get_preset(FilmStock.KODACHROME), has_audio=False, media_info=media
+    )
+    assert f"crop={out_w}:{out_h}:x=" in fc
+    assert f"color=c=black:s={out_w}x{out_h}:d=1:r=1,trim=end_frame=1,format=rgba,geq=" in fc
+
+
+def _extract_spatial_params(filter_complex: str) -> tuple[float, float, int]:
+    sigma_match = re.search(r"gblur=sigma=([0-9.]+)", filter_complex)
+    weave_match = re.search(r"crop=\d+:\d+:x=\d+\+([0-9.]+)\*sin", filter_complex)
+    unsharp_match = re.search(r"unsharp=(\d+):(\d+):", filter_complex)
+    assert sigma_match is not None
+    assert weave_match is not None
+    assert unsharp_match is not None
+    assert unsharp_match.group(1) == unsharp_match.group(2)
+    return float(sigma_match.group(1)), float(weave_match.group(1)), int(unsharp_match.group(1))
+
+
+def test_resolution_scales_spatial_filters_proportionally_across_tiers_and_aspects() -> None:
+    preset = get_preset(FilmStock.KODACHROME)
+
+    params_by_res: dict[Resolution, tuple[float, float, int]] = {}
+    for res in Resolution:
+        width, height = res.dimensions
+        fc = build_filter_complex(
+            RenderOptions(width=width, height=height), preset, has_audio=False
+        )
+        params_by_res[res] = _extract_spatial_params(fc)
+
+    sigma_480, weave_480, unsharp_480 = params_by_res[Resolution.R480P]
+    sigma_720, weave_720, unsharp_720 = params_by_res[Resolution.R720P]
+    sigma_1080, weave_1080, unsharp_1080 = params_by_res[Resolution.R1080P]
+
+    assert sigma_480 < sigma_720 < sigma_1080
+    assert sigma_480 == pytest.approx(preset.halation_radius * (480.0 / 720.0), abs=0.02)
+    assert sigma_720 == pytest.approx(preset.halation_radius, abs=0.02)
+    assert sigma_1080 == pytest.approx(preset.halation_radius * 1.5, abs=0.02)
+
+    assert weave_480 < weave_720 < weave_1080
+    assert weave_480 == pytest.approx(preset.weave_amplitude * (480.0 / 720.0), abs=0.02)
+    assert weave_720 == pytest.approx(preset.weave_amplitude, abs=0.02)
+    assert weave_1080 == pytest.approx(preset.weave_amplitude * 1.5, abs=0.02)
+
+    assert (unsharp_480, unsharp_720, unsharp_1080) == (3, 5, 7)
+
+    # Identical short-edge tier yields identical spatial parameters across 4:3, 16:9, and 9:16.
+    for res in Resolution:
+        width, height = res.dimensions
+        expected_params = params_by_res[res]
+        for src_w, src_h in ((3840, 2160), (2160, 3840)):
+            media = MediaInfo(
+                width=src_w,
+                height=src_h,
+                fps=30.0,
+                duration=4.0,
+                has_audio=False,
+                video_codec="h264",
+            )
+            fc = build_filter_complex(
+                RenderOptions(aspect=AspectMode.ORIGINAL, width=width, height=height),
+                preset,
+                has_audio=False,
+                media_info=media,
+            )
+            assert _extract_spatial_params(fc) == expected_params
+
+    # Very small custom dimensions clamp sigma >= 0.5 and keep unsharp kernel odd in [3, 13].
+    tiny_fc = build_filter_complex(
+        RenderOptions(width=32, height=32, border=False), preset, has_audio=False
+    )
+    tiny_sigma, _tiny_weave, tiny_unsharp = _extract_spatial_params(tiny_fc)
+    assert tiny_sigma >= 0.5
+    assert 3 <= tiny_unsharp <= 13
+    assert tiny_unsharp % 2 == 1
