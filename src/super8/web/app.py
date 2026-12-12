@@ -10,6 +10,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, File, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from super8 import __version__
 from super8.batch import SUPPORTED_EXTENSIONS
@@ -57,6 +58,7 @@ from super8.web.workspace import (
 MIN_PREVIEW_CLIP_SECONDS = 0.5
 MAX_PREVIEW_CLIP_SECONDS = 15.0
 DEFAULT_PREVIEW_CLIP_SECONDS = 4.0
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def _error_response(status_code: int, code: str, detail: str) -> JSONResponse:
@@ -92,6 +94,7 @@ def create_app(
     )
     app.state.workspace = workspace
     app.state.job_manager = job_manager
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.exception_handler(WorkspaceValidationError)
     async def _handle_workspace_validation(
@@ -129,8 +132,12 @@ def create_app(
     async def _handle_super8_error(_request: Request, exc: Super8Error) -> JSONResponse:
         return _error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, "super8_error", str(exc))
 
-    @app.get("/")
-    async def root() -> dict[str, str]:
+    @app.get("/", include_in_schema=False)
+    async def index() -> FileResponse:
+        return FileResponse(path=STATIC_DIR / "index.html", media_type="text/html")
+
+    @app.get("/api/health")
+    async def health() -> dict[str, str]:
         return {"name": "super8", "version": __version__, "status": "ok"}
 
     @app.get("/api/presets", response_model=PresetsResponse)

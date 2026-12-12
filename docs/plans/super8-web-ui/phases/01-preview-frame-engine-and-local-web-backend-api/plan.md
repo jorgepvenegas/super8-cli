@@ -3,11 +3,11 @@
 - Plan ID: `super8-web-ui`
 - Phase: P1
 - Plan version: 1
-- Validated against master version: 4
-- Status: in_progress
+- Validated against master version: 6
+- Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: f1c6e3c
 - Implementation mode: subagent
 - Implemented by: p1-backend-worker
 - Implemented at: 2026-12-12
@@ -208,7 +208,7 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 | D1 (master) | met | `pyproject.toml` keeps `dependencies = []` and declares `[project.optional-dependencies].ui`; verified with `uv run --no-sync pytest tests/test_cli.py` (19 passed) and AST import check |
 | D2 (master) | met | `uv run --no-sync pytest tests/test_filtergraph.py tests/test_web_api.py` — 38 passed; styled preview frames reuse `build_filter_complex`, original frames reuse `_build_aspect_filters` + `resolve_output_dimensions`, and preview clips reuse `render_video` |
 | D3 (master) | met | `uv run --no-sync pytest tests/test_web_api.py` — 10 passed verifying all backend endpoints, streaming chunked uploads, validation, and temporary workspace cleanup |
-| D6 (master) | partial | Format, lint, strict mypy, and full 103-test suite pass (`uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`); `README.md` documentation for `[ui]` and `super8-ui` is scheduled for P3 |
+| D6 (master) | met | P1 contribution met: format, lint, strict mypy, and full 103-test suite pass (`uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`); `README.md` documentation for `[ui]` and `super8-ui` follows in P3 |
 
 **Discoveries no earlier plan predicted:**
 
@@ -217,6 +217,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 | N1 | `starlette==1.10.0` (resolved via `fastapi==0.168.0`) emits `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.` during `pytest`. | note | P2, P3 | Recorded in P1 closeout; tests pass cleanly and future phases may optionally switch `httpx` to `httpx2` if desired. |
 | N2 | FFmpeg 9.0.2 single-frame JPEG output works cleanly with zero warnings when passing `-f image2 -update 1` alongside `-frames:v 1 -c:v mjpeg -q:v 3`. | note | P1 | Applied directly in `build_preview_frame_command` and verified with real FFmpeg tests. |
 
-**Master updates written:** pending (coordinator records commit and closes phase)
-**Next-phase updates written:** pending (coordinator)
+**Master updates written:** Master version bumped to 6; added L1 and L2 to Discovery ledger; checked off D1, D2, D3; resolved R1, R2, R3; recorded commit f1c6e3c and P1 closeout history; updated Resume brief for P2.
+**Next-phase updates written:** P2 plan to be written next with L1 and L2 applied.
 **Remaining work and handoff:** P1 is complete. Next phases: P2 (self-contained static HTML/CSS/JS studio UI served from `src/super8/web/static/` by `create_app()`) and P3 (dedicated `super8-ui` launcher script, zero-dependency core isolation verification without `[ui]`, and `README.md` documentation).

@@ -106,9 +106,9 @@ def test_core_modules_outside_web_have_no_third_party_imports() -> None:
 def test_root_and_presets_metadata() -> None:
     app = create_app()
     with TestClient(app) as client:
-        root_resp = client.get("/")
-        assert root_resp.status_code == 200
-        assert root_resp.json()["status"] == "ok"
+        health_resp = client.get("/api/health")
+        assert health_resp.status_code == 200
+        assert health_resp.json()["status"] == "ok"
 
         resp = client.get("/api/presets")
         assert resp.status_code == 200

@@ -1,13 +1,13 @@
 # Master Plan — Super 8 Local Web UI
 
 - Plan ID: `super8-web-ui`
-- Master version: 4
+- Master version: 6
 - Status: active
 - Created: 2026-12-12
 - Source: https://github.com/jorgepvenegas/super8-cli/issues/4
 - Size: large
-- Mode: standard
-- Mode authorized by: none
+- Mode: yolo
+- Mode authorized by: user, 2026-12-12
 - Owner: coordinator
 - Plan directory: `docs/plans/super8-web-ui`
 - Branch: `plan/super8-web-ui`
@@ -37,9 +37,9 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — Core `super8` CLI remains zero-dependency (`[project].dependencies = []`) and runs without the optional `ui` extra, while `[project.optional-dependencies].ui` declares `fastapi`, `uvicorn`, and `python-multipart` — verify: `uv run --no-sync python -c "import tomllib, pathlib; d = tomllib.loads(pathlib.Path('pyproject.toml').read_text()); assert d['project']['dependencies'] == []; assert 'ui' in d['project']['optional-dependencies']" && uv run --no-sync pytest tests/test_cli.py`
-- [ ] D2 — Single-frame preview (styled and aspect-matched original) and short preview clip rendering reuse `super8.filtergraph.build_filter_complex` and `super8.pipeline.render_video` with no duplicated filtergraph logic — verify: `uv run --no-sync pytest tests/test_filtergraph.py tests/test_web_api.py`
-- [ ] D3 — Local FastAPI backend exposes `/api/presets`, `/api/probe`, `/api/preview-frame`, `/api/preview-clip`, `/api/command`, and async `/api/render` + `/api/jobs/{job_id}` + download, with streaming uploads, input/path validation, and temporary workspace cleanup — verify: `uv run --no-sync pytest tests/test_web_api.py`
+- [x] D1 — Core `super8` CLI remains zero-dependency (`[project].dependencies = []`) and runs without the optional `ui` extra, while `[project.optional-dependencies].ui` declares `fastapi`, `uvicorn`, and `python-multipart` — verify: `uv run --no-sync python -c "import tomllib, pathlib; d = tomllib.loads(pathlib.Path('pyproject.toml').read_text()); assert d['project']['dependencies'] == []; assert 'ui' in d['project']['optional-dependencies']" && uv run --no-sync pytest tests/test_cli.py`
+- [x] D2 — Single-frame preview (styled and aspect-matched original) and short preview clip rendering reuse `super8.filtergraph.build_filter_complex` and `super8.pipeline.render_video` with no duplicated filtergraph logic — verify: `uv run --no-sync pytest tests/test_filtergraph.py tests/test_web_api.py`
+- [x] D3 — Local FastAPI backend exposes `/api/presets`, `/api/probe`, `/api/preview-frame`, `/api/preview-clip`, `/api/command`, and async `/api/render` + `/api/jobs/{job_id}` + download, with streaming uploads, input/path validation, and temporary workspace cleanup — verify: `uv run --no-sync pytest tests/test_web_api.py`
 - [ ] D4 — Self-contained static single-page web UI (HTML/CSS/JS served directly by the Python package, no frontend build toolchain) provides drag-and-drop upload, stock cards, parameter controls (`fps`, `grain`, `aspect`, `border`, `audio`, `crf`), timestamp scrubber, before/after split still preview, short preview MP4 player, copyable CLI and `--dry-run` FFmpeg commands, and full MP4 render/download with actionable FFmpeg error banners — verify: `uv run --no-sync pytest tests/test_web_ui.py`
 - [ ] D5 — Dedicated `super8-ui` entrypoint binds to `127.0.0.1` by default (with `--host`, `--port`, `--no-open`), reports an actionable install hint when `[ui]` dependencies are missing, and leaves core `super8` CLI parsing unchanged — verify: `uv run --no-sync pytest tests/test_ui_launcher.py tests/test_cli.py && uv run --no-sync super8-ui --help`
 - [ ] D6 — Format, lint, strict mypy, and full test suite pass and `README.md` documents optional `[ui]` installation and `super8-ui` usage — verify: `uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
@@ -78,8 +78,8 @@ flowchart LR
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Preview Frame Engine and Local Web Backend API | Single-frame preview helper reusing build_filter_complex, optional [ui] FastAPI/Uvicorn backend bound to 127.0.0.1 with streaming upload, temp workspace cleanup, presets/probe/preview-frame/preview-clip/command/async render API endpoints, and automated tests. | none | ready | [plan](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
-| P2 | Interactive Local Web UI | Self-contained static single-page web UI served by the local backend with drag-and-drop upload, film stock selector, Super 8 parameter controls, timestamp scrubber, before/after split still preview, short preview clip player, copyable CLI and FFmpeg dry-run commands, and async MP4 render and download. | P1 | planned | pending |
+| P1 | Preview Frame Engine and Local Web Backend API | Single-frame preview helper reusing build_filter_complex, optional [ui] FastAPI/Uvicorn backend bound to 127.0.0.1 with streaming upload, temp workspace cleanup, presets/probe/preview-frame/preview-clip/command/async render API endpoints, and automated tests. | none | done | [plan](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
+| P2 | Interactive Local Web UI | Self-contained static single-page web UI served by the local backend with drag-and-drop upload, film stock selector, Super 8 parameter controls, timestamp scrubber, before/after split still preview, short preview clip player, copyable CLI and FFmpeg dry-run commands, and async MP4 render and download. | P1 | ready | [plan](phases/02-interactive-local-web-ui/plan.md) |
 | P3 | UI Launcher, Core Isolation, and Docs | Dedicated super8-ui launcher with host/port/browser options and actionable missing-extra error handling, verified zero-dependency core super8 CLI isolation, end-to-end verification, and updated README.md documentation. | P2 | planned | pending |
 
 Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
@@ -104,6 +104,8 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
+| L1 | 2026-12-12 | P1 | P2,P3 | starlette==1.10.0 (via fastapi==0.168.0) emits StarletteDeprecationWarning when httpx is used with TestClient, recommending httpx2. | note | All tests pass; note for P2/P3 test runs (optionally switch dev dep to httpx2 later). | applied |
+| L2 | 2026-12-12 | P1 | P2 | FFmpeg 9.0.2 single-frame JPEG output executes with zero warnings when passing -f image2 -update 1 alongside -frames:v 1 -c:v mjpeg -q:v 3. | note | Applied in build_preview_frame_command; P2 can call POST /api/preview-frame directly for styled and original JPEG frames. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`.
 Statuses: `open`, `applied`, `superseded`, `wontfix`. Only `superseded` rows are skipped by discovery propagation.
@@ -114,21 +116,22 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 | ID | Question or risk | Owner | Needed by | Status |
 |---|---|---|---|---|
-| R1 | Adding `[ui]` packages (`fastapi`, `uvicorn`, `python-multipart`) and `httpx` requires PyPI network access during `uv sync --extra ui` and must pass strict `mypy src tests`. | Coordinator / P1 worker | P1 | open |
-| R2 | Large uploaded video files must stream to disk in chunks (never buffered wholly in RAM) and temporary clips/previews/renders must be cleaned up on TTL expiry and app shutdown without breaking active downloads. | P1 worker | P1 | open |
-| R3 | Seeking near the end of a short clip with `-ss` + `-frames:v 1` can produce zero frames in FFmpeg if the timestamp exceeds the last decodable frame; timestamps must be safely clamped against probed duration. | P1 worker | P1 | open |
+| R1 | Adding `[ui]` packages (`fastapi`, `uvicorn`, `python-multipart`) and `httpx` requires PyPI network access during `uv sync --extra ui` and must pass strict `mypy src tests`. | Coordinator / P1 worker | P1 | resolved |
+| R2 | Large uploaded video files must stream to disk in chunks (never buffered wholly in RAM) and temporary clips/previews/renders must be cleaned up on TTL expiry and app shutdown without breaking active downloads. | P1 worker | P1 | resolved |
+| R3 | Seeking near the end of a short clip with `-ss` + `-frames:v 1` can produce zero frames in FFmpeg if the timestamp exceeds the last decodable frame; timestamps must be safely clamped against probed duration. | P1 worker | P1 | resolved |
 | R4 | Core `super8` CLI must never import `fastapi` or `uvicorn` even indirectly, and `super8-ui` must show a clear install message when `[ui]` is absent. | P1 & P3 workers | P3 | open |
 
 ## 11. Closeout history
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | f1c6e3c | [report](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P1
-- Last verdict: none
-- Next action: Implement Phase P1 via subagent worker on branch `plan/super8-web-ui`.
+- Current phase: P2
+- Last verdict: addressed
+- Next action: Review and approve Phase P2 plan (Interactive Local Web UI).
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/5
 - Last updated: 2026-12-12
