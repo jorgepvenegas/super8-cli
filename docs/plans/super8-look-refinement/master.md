@@ -2,7 +2,7 @@
 
 - Plan ID: `super8-look-refinement`
 - Master version: 7
-- Status: active
+- Status: complete
 - Created: 2026-12-12
 - Source: https://github.com/jorgepvenegas/super8-cli/issues/2
 - Size: large
@@ -38,8 +38,8 @@ flowchart LR
 - [x] D3 — Opt-in procedural film wear (`--wear 0.0..1.0`, default `0.0`) renders lightweight, deterministic sparse dust specks and intermittent vertical emulsion scratches when `> 0.0`, emits zero wear filter nodes when `0.0`, and preserves strict monochrome neutrality on `trix` — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k wear`
 - [x] D4 — Opt-in splice flash transitions (`--splice-flash none|start|end|both`, default `none`) produce brief overexposure light-leak flashes (warm white/amber on color stocks, neutral white on `trix`) at clip boundaries without breaking clip duration, audio sync, or mid-clip still preview scrubbing — verify: `uv run pytest tests/test_models.py tests/test_filtergraph.py tests/test_render_integration.py -k splice_flash`
 - [x] D5 — Core `super8` CLI exposes `--resolution`, `--wear`, and `--splice-flash` with full validation, end-to-end FFmpeg integration coverage, and updated `README.md` matching `super8 --help` — verify: `uv run pytest tests/test_cli.py tests/test_render_integration.py && uv run super8 --help`
-- [ ] D6 — Local web studio (`super8-ui`) exposes `resolution`, `wear`, and `splice_flash` in FastAPI schemas, `/api/presets`, CLI/`--dry-run` command builders, static UI controls, and web API/UI tests while keeping core `super8` CLI strictly zero-dependency — verify: `uv run pytest tests/test_web_api.py tests/test_web_ui.py tests/test_ui_launcher.py`
-- [ ] D7 — Format, lint, strict mypy, and full test suite pass cleanly — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
+- [x] D6 — Local web studio (`super8-ui`) exposes `resolution`, `wear`, and `splice_flash` in FastAPI schemas, `/api/presets`, CLI/`--dry-run` command builders, static UI controls, and web API/UI tests while keeping core `super8` CLI strictly zero-dependency — verify: `uv run pytest tests/test_web_api.py tests/test_web_ui.py tests/test_ui_launcher.py`
+- [x] D7 — Format, lint, strict mypy, and full test suite pass cleanly — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 
 ## 4. Code standards
 
@@ -80,7 +80,7 @@ flowchart LR
 | P1 | Resolution Presets, Spatial Scaling, and Visual Calibration | Add 480p/720p/1080p resolution presets, proportional spatial filter scaling, and calibrated stock/halation/border proportions with tests. | none | done | [plan](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
 | P2 | Procedural Film Wear and Splice Flash Transitions | Add opt-in procedural dust/scratch wear (zero overhead at 0.0) and start/end splice flashes preserving duration, audio sync, and Tri-X neutrality. | P1 | done | [plan](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md) |
 | P3 | CLI Flags, End-to-End Integration Tests, and Docs | Expose --resolution, --wear, and --splice-flash in super8 CLI with end-to-end FFmpeg integration tests and updated README matching --help. | P2 | done | [plan](phases/03-cli-flags-end-to-end-integration-tests-and-docs/plan.md) |
-| P4 | Local Web Studio Integration | Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency. | P3 | in_progress | [plan](phases/04-local-web-studio-integration/plan.md) |
+| P4 | Local Web Studio Integration | Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency. | P3 | done | [plan](phases/04-local-web-studio-integration/plan.md) |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
@@ -123,12 +123,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | f293328 | [report](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
 | P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 40148d2 | [report](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md) |
 | P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | b422ed0 | [report](phases/03-cli-flags-end-to-end-integration-tests-and-docs/plan.md) |
+| P4 | 2026-12-12 | addressed | A1, A2, A3, A4 | fac88bb | [report](phases/04-local-web-studio-integration/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P4
+- Current phase: none
 - Last verdict: addressed
-- Next action: Write P4 phase plan (`Local Web Studio Integration`), auto-approve (`--yolo`), and delegate to worker.
+- Next action: Condense per-phase history (`--plans keep`), archive completed plan files, and update draft PR #6 title and body.
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/6
 - Last updated: 2026-12-12

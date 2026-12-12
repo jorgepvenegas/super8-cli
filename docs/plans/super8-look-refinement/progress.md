@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-12 · master v7 · active · 3/4 phases done
+Updated 2026-12-12 · master v7 · complete · 4/4 phases done
 
 ## What this is
 
@@ -13,16 +13,16 @@ Give `super8` CLI and `super8-ui` local studio users authentic, configurable Sup
 - **Done — P1 Resolution Presets, Spatial Scaling, and Visual Calibration**: Added `480p`/`720p`/`1080p` resolution presets, resolution-invariant spatial filter scaling (`min(width, height) / 720.0`), and calibrated stock curves, halation LUTs, and…
 - **Done — P2 Procedural Film Wear and Splice Flash Transitions**: Added opt-in procedural film wear (`wear: 0.0..1.0`) and head/tail splice flash transitions (`SpliceFlashMode`) with zero filtergraph overhead when disabled, full Tri-X monochrome…
 - **Done — P3 CLI Flags, End-to-End Integration Tests, and Docs**: Wired `--resolution`, `--wear`, and `--splice-flash` into the `super8` CLI with full argument validation, end-to-end FFmpeg CLI tests, and updated `README.md` documentation…
-- **Ready — P4 Local Web Studio Integration**: Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency.
+- **Done — P4 Local Web Studio Integration**: Local Web Studio (`super8-ui`) now exposes `resolution`, `wear`, and `splice_flash` across FastAPI schemas, `/api/presets`, reproducible CLI/FFmpeg builders, static darkroom…
 
 ## Needs you
 
-- Write P4 phase plan (`Local Web Studio Integration`), auto-approve (`--yolo`), and delegate to worker.
+- Condense per-phase history (`--plans keep`), archive completed plan files, and update draft PR #6 title and body.
 
 ## Proof
 
-- Definition of done: 5/7 checked. Pending: D6, D7.
-- P3 proof: `uv run super8 --help` prints all three new flags matching `README.md`, and `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` passed (161 passed in 27.89s, including 27 CLI tests and 13 render integration tests).
+- All 7 definition-of-done items are checked.
+- P4 proof: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` passed (`38 files already formatted`, ruff clean, mypy clean across 23 files, `162 passed, 1 warning in 28.51s`), along with all targeted DoD commands `D1..D7`.
 
 ## Decisions worth knowing
 
