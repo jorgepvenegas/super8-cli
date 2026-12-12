@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: 8d20c8d
+- Commit: cedeecc
 - Implementation mode: subagent
 - Implemented by: p2-filtergraph-worker
 - Implemented at: 2026-12-12

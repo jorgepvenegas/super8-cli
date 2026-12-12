@@ -125,9 +125,9 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 268a676 | [report](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
-| P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | 8d20c8d | [report](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
-| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 507462b | [report](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | f59a206 | [report](phases/01-project-scaffold-presets-and-media-probe/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | cedeecc | [report](phases/02-procedural-super-8-ffmpeg-filtergraph-engine/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 0245eb0 | [report](phases/03-cli-interface-batch-processing-preview-and-docs/plan.md) |
 
 ## 12. Resume brief
 
