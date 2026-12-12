@@ -14,7 +14,7 @@ from pathlib import Path
 from super8.errors import Super8Error
 from super8.ffmpeg import format_command
 from super8.filtergraph import build_ffmpeg_command
-from super8.models import MediaInfo, RenderOptions
+from super8.models import MediaInfo, RenderOptions, resolution_for_dimensions
 from super8.pipeline import render_video
 from super8.web.workspace import (
     ClipRecord,
@@ -24,6 +24,7 @@ from super8.web.workspace import (
 )
 
 _DEFAULT_OPTIONS = RenderOptions()
+_DEFAULT_RESOLUTION = resolution_for_dimensions(_DEFAULT_OPTIONS.width, _DEFAULT_OPTIONS.height)
 
 
 class JobStatus(StrEnum):
@@ -70,10 +71,17 @@ def build_cli_command(
         argv.extend(["--fps", str(options.fps)])
     if not math.isclose(options.grain, _DEFAULT_OPTIONS.grain, abs_tol=1e-9):
         argv.extend(["--grain", f"{options.grain:g}"])
+    if not math.isclose(options.wear, _DEFAULT_OPTIONS.wear, abs_tol=1e-9):
+        argv.extend(["--wear", f"{options.wear:g}"])
+    if options.splice_flash is not _DEFAULT_OPTIONS.splice_flash:
+        argv.extend(["--splice-flash", options.splice_flash.value])
     if not options.border:
         argv.append("--no-border")
     if options.audio is not _DEFAULT_OPTIONS.audio:
         argv.extend(["--audio", options.audio.value])
+    resolution = resolution_for_dimensions(options.width, options.height)
+    if resolution is not None and resolution is not _DEFAULT_RESOLUTION:
+        argv.extend(["--resolution", resolution.value])
     if options.aspect is not _DEFAULT_OPTIONS.aspect:
         argv.extend(["--aspect", options.aspect.value])
     if options.crf != _DEFAULT_OPTIONS.crf:

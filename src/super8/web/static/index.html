@@ -276,6 +276,34 @@
           </div>
 
           <div class="control-group">
+            <div class="slider-label-row">
+              <label for="wear-slider">Film Wear</label>
+              <span id="wear-value" class="mono-badge">0.00</span>
+            </div>
+            <input id="wear-slider" type="range" min="0" max="1" step="0.05" value="0">
+            <p class="helper-text">Sparse procedural dust specks and vertical scratches (0.00 = off).</p>
+          </div>
+
+          <div class="control-group">
+            <label for="splice-flash-select">Splice Flash</label>
+            <select id="splice-flash-select">
+              <option value="none" selected>None (none)</option>
+              <option value="start">Start of Clip (start)</option>
+              <option value="end">End of Clip (end)</option>
+              <option value="both">Start &amp; End (both)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="resolution-select">Output Resolution</label>
+            <select id="resolution-select">
+              <option value="480p">480p (640×480)</option>
+              <option value="720p" selected>720p (960×720)</option>
+              <option value="1080p">1080p (1440×1080)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
             <label for="aspect-select">Aspect Ratio</label>
             <select id="aspect-select">
               <option value="crop">4:3 Center Crop (crop)</option>

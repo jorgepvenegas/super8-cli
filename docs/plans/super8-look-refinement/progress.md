@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-12 · master v7 · active · 2/4 phases done
+Updated 2026-12-12 · master v7 · active · 3/4 phases done
 
 ## What this is
 
@@ -12,17 +12,17 @@ Give `super8` CLI and `super8-ui` local studio users authentic, configurable Sup
 
 - **Done — P1 Resolution Presets, Spatial Scaling, and Visual Calibration**: Added `480p`/`720p`/`1080p` resolution presets, resolution-invariant spatial filter scaling (`min(width, height) / 720.0`), and calibrated stock curves, halation LUTs, and…
 - **Done — P2 Procedural Film Wear and Splice Flash Transitions**: Added opt-in procedural film wear (`wear: 0.0..1.0`) and head/tail splice flash transitions (`SpliceFlashMode`) with zero filtergraph overhead when disabled, full Tri-X monochrome…
-- **Ready — P3 CLI Flags, End-to-End Integration Tests, and Docs**: Expose --resolution, --wear, and --splice-flash in super8 CLI with end-to-end FFmpeg integration tests and updated README matching --help.
-- **Planned — P4 Local Web Studio Integration**: Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency.
+- **Done — P3 CLI Flags, End-to-End Integration Tests, and Docs**: Wired `--resolution`, `--wear`, and `--splice-flash` into the `super8` CLI with full argument validation, end-to-end FFmpeg CLI tests, and updated `README.md` documentation…
+- **Ready — P4 Local Web Studio Integration**: Expose resolution, wear, and splice-flash controls in super8-ui backend, CLI builder, and static UI while keeping core CLI zero-dependency.
 
 ## Needs you
 
-- Write P3 phase plan (`CLI Flags, End-to-End Integration Tests, and Docs`), auto-approve (`--yolo`), and delegate to worker.
+- Write P4 phase plan (`Local Web Studio Integration`), auto-approve (`--yolo`), and delegate to worker.
 
 ## Proof
 
-- Definition of done: 4/7 checked. Pending: D5, D6, D7.
-- P2 proof: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` passed (36 files formatted, ruff clean, mypy clean across 23 files, 153 passed in 23.94s), including `11 passed` for `-k wear` and `8 passed` for `-k splice_flash`.
+- Definition of done: 5/7 checked. Pending: D6, D7.
+- P3 proof: `uv run super8 --help` prints all three new flags matching `README.md`, and `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` passed (161 passed in 27.89s, including 27 CLI tests and 13 render integration tests).
 
 ## Decisions worth knowing
 
@@ -38,3 +38,4 @@ Give `super8` CLI and `super8-ui` local studio users authentic, configurable Sup
 - [P1 phase plan](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md)
 - [P2 phase plan](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md)
 - [P3 phase plan](phases/03-cli-flags-end-to-end-integration-tests-and-docs/plan.md)
+- [P4 phase plan](phases/04-local-web-studio-integration/plan.md)

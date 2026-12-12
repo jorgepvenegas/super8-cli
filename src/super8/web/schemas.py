@@ -12,7 +12,10 @@ from super8.models import (
     FilmStock,
     MediaInfo,
     RenderOptions,
+    Resolution,
+    SpliceFlashMode,
     StockPreset,
+    dimensions_for_resolution,
 )
 from super8.web.jobs import JobStatus, RenderJob
 
@@ -25,8 +28,11 @@ class RenderSettingsModel(BaseModel):
     stock: FilmStock = FilmStock.KODACHROME
     fps: int = Field(default=18, ge=1, le=120)
     grain: float = Field(default=1.0, ge=0.0, le=2.0, allow_inf_nan=False)
+    wear: float = Field(default=0.0, ge=0.0, le=1.0, allow_inf_nan=False)
+    splice_flash: SpliceFlashMode = SpliceFlashMode.NONE
     border: bool = True
     audio: AudioMode = AudioMode.VINTAGE
+    resolution: Resolution = Resolution.R720P
     aspect: AspectMode = AspectMode.CROP
     crf: int = Field(default=18, ge=0, le=51)
 
@@ -38,13 +44,18 @@ class RenderSettingsModel(BaseModel):
         overwrite: bool = False,
     ) -> RenderOptions:
         """Convert validated API settings into a core ``RenderOptions`` instance."""
+        width, height = dimensions_for_resolution(self.resolution)
         return RenderOptions(
             stock=self.stock,
             fps=self.fps,
             grain=self.grain,
+            wear=self.wear,
+            splice_flash=self.splice_flash,
             border=self.border,
             audio=self.audio,
             aspect=self.aspect,
+            width=width,
+            height=height,
             crf=self.crf,
             preview_seconds=preview_seconds,
             preview_start=preview_start,
