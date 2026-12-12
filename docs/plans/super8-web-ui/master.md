@@ -1,7 +1,7 @@
 # Master Plan — Super 8 Local Web UI
 
 - Plan ID: `super8-web-ui`
-- Master version: 6
+- Master version: 7
 - Status: active
 - Created: 2026-12-12
 - Source: https://github.com/jorgepvenegas/super8-cli/issues/4
@@ -40,7 +40,7 @@ flowchart LR
 - [x] D1 — Core `super8` CLI remains zero-dependency (`[project].dependencies = []`) and runs without the optional `ui` extra, while `[project.optional-dependencies].ui` declares `fastapi`, `uvicorn`, and `python-multipart` — verify: `uv run --no-sync python -c "import tomllib, pathlib; d = tomllib.loads(pathlib.Path('pyproject.toml').read_text()); assert d['project']['dependencies'] == []; assert 'ui' in d['project']['optional-dependencies']" && uv run --no-sync pytest tests/test_cli.py`
 - [x] D2 — Single-frame preview (styled and aspect-matched original) and short preview clip rendering reuse `super8.filtergraph.build_filter_complex` and `super8.pipeline.render_video` with no duplicated filtergraph logic — verify: `uv run --no-sync pytest tests/test_filtergraph.py tests/test_web_api.py`
 - [x] D3 — Local FastAPI backend exposes `/api/presets`, `/api/probe`, `/api/preview-frame`, `/api/preview-clip`, `/api/command`, and async `/api/render` + `/api/jobs/{job_id}` + download, with streaming uploads, input/path validation, and temporary workspace cleanup — verify: `uv run --no-sync pytest tests/test_web_api.py`
-- [ ] D4 — Self-contained static single-page web UI (HTML/CSS/JS served directly by the Python package, no frontend build toolchain) provides drag-and-drop upload, stock cards, parameter controls (`fps`, `grain`, `aspect`, `border`, `audio`, `crf`), timestamp scrubber, before/after split still preview, short preview MP4 player, copyable CLI and `--dry-run` FFmpeg commands, and full MP4 render/download with actionable FFmpeg error banners — verify: `uv run --no-sync pytest tests/test_web_ui.py`
+- [x] D4 — Self-contained static single-page web UI (HTML/CSS/JS served directly by the Python package, no frontend build toolchain) provides drag-and-drop upload, stock cards, parameter controls (`fps`, `grain`, `aspect`, `border`, `audio`, `crf`), timestamp scrubber, before/after split still preview, short preview MP4 player, copyable CLI and `--dry-run` FFmpeg commands, and full MP4 render/download with actionable FFmpeg error banners — verify: `uv run --no-sync pytest tests/test_web_ui.py`
 - [ ] D5 — Dedicated `super8-ui` entrypoint binds to `127.0.0.1` by default (with `--host`, `--port`, `--no-open`), reports an actionable install hint when `[ui]` dependencies are missing, and leaves core `super8` CLI parsing unchanged — verify: `uv run --no-sync pytest tests/test_ui_launcher.py tests/test_cli.py && uv run --no-sync super8-ui --help`
 - [ ] D6 — Format, lint, strict mypy, and full test suite pass and `README.md` documents optional `[ui]` installation and `super8-ui` usage — verify: `uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
 
@@ -79,8 +79,8 @@ flowchart LR
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
 | P1 | Preview Frame Engine and Local Web Backend API | Single-frame preview helper reusing build_filter_complex, optional [ui] FastAPI/Uvicorn backend bound to 127.0.0.1 with streaming upload, temp workspace cleanup, presets/probe/preview-frame/preview-clip/command/async render API endpoints, and automated tests. | none | done | [plan](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
-| P2 | Interactive Local Web UI | Self-contained static single-page web UI served by the local backend with drag-and-drop upload, film stock selector, Super 8 parameter controls, timestamp scrubber, before/after split still preview, short preview clip player, copyable CLI and FFmpeg dry-run commands, and async MP4 render and download. | P1 | ready | [plan](phases/02-interactive-local-web-ui/plan.md) |
-| P3 | UI Launcher, Core Isolation, and Docs | Dedicated super8-ui launcher with host/port/browser options and actionable missing-extra error handling, verified zero-dependency core super8 CLI isolation, end-to-end verification, and updated README.md documentation. | P2 | planned | pending |
+| P2 | Interactive Local Web UI | Self-contained static single-page web UI served by the local backend with drag-and-drop upload, film stock selector, Super 8 parameter controls, timestamp scrubber, before/after split still preview, short preview clip player, copyable CLI and FFmpeg dry-run commands, and async MP4 render and download. | P1 | done | [plan](phases/02-interactive-local-web-ui/plan.md) |
+| P3 | UI Launcher, Core Isolation, and Docs | Dedicated super8-ui launcher with host/port/browser options and actionable missing-extra error handling, verified zero-dependency core super8 CLI isolation, end-to-end verification, and updated README.md documentation. | P2 | ready | [plan](phases/03-ui-launcher-core-isolation-and-docs/plan.md) |
 
 Status: `planned`, `ready`, `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 `ready` means the user has explicitly approved that phase plan. A written plan is not `ready` until it passes the approval gate. Later phases may stay as outlines; add them with `add-phase --outline`, then write the plan with `write-plan` just before the phase starts and stop for approval, unless the master records `Mode: yolo`.
@@ -106,6 +106,7 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 |---|---|---|---|---|---|---|---|
 | L1 | 2026-12-12 | P1 | P2,P3 | starlette==1.10.0 (via fastapi==0.168.0) emits StarletteDeprecationWarning when httpx is used with TestClient, recommending httpx2. | note | All tests pass; note for P2/P3 test runs (optionally switch dev dep to httpx2 later). | applied |
 | L2 | 2026-12-12 | P1 | P2 | FFmpeg 9.0.2 single-frame JPEG output executes with zero warnings when passing -f image2 -update 1 alongside -frames:v 1 -c:v mjpeg -q:v 3. | note | Applied in build_preview_frame_command; P2 can call POST /api/preview-frame directly for styled and original JPEG frames. | applied |
+| L3 | 2026-12-12 | P2 | P3 | node is not installed on PATH in this macOS workspace; macOS JavaScriptCore (/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc) validates app.js syntax when node is absent. | note | Implemented node --check with jsc fallback in tests/test_web_ui.py; keep test_web_ui green in P3. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`.
 Statuses: `open`, `applied`, `superseded`, `wontfix`. Only `superseded` rows are skipped by discovery propagation.
@@ -126,12 +127,13 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | f1c6e3c | [report](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | f5aeb69 | [report](phases/02-interactive-local-web-ui/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P2
+- Current phase: P3
 - Last verdict: addressed
-- Next action: Review and approve Phase P2 plan (Interactive Local Web UI).
+- Next action: Draft, auto-approve (yolo), and implement Phase P3 (UI Launcher, Core Isolation, and Docs).
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/5
 - Last updated: 2026-12-12

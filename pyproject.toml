@@ -18,6 +18,7 @@ ui = [
 
 [project.scripts]
 super8 = "super8.cli:main"
+super8-ui = "super8.web.launcher:main"
 
 [dependency-groups]
 dev = [

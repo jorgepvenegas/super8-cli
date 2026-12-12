@@ -3,11 +3,11 @@
 - Plan ID: `super8-web-ui`
 - Phase: P2
 - Plan version: 1
-- Validated against master version: 6
-- Status: in_progress
+- Validated against master version: 7
+- Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: f5aeb69
 - Implementation mode: subagent
 - Implemented by: p2-ui-worker
 - Implemented at: 2026-12-12
@@ -204,6 +204,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | D-P2-1 | `node` is not installed on `PATH` in this macOS workspace; macOS built-in JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) is available and validates `app.js` syntax when `node` is absent. | note | P2, P3 | Implemented `node --check` with `jsc` fallback in `tests/test_web_ui.py` so JS syntax verification runs locally without skipping while remaining portable to environments with `node`. |
 
-**Master updates written:** deferred to coordinator (`record-commit` and `close`)
-**Next-phase updates written:** none
+**Master updates written:** Master version bumped to 7; added L3 to Discovery ledger; checked off D4; recorded commit f5aeb69 and P2 closeout history; updated Resume brief for P3.
+**Next-phase updates written:** P3 plan to be written next with L1 and L3 applied.
 **Remaining work and handoff:** Phase P2 is complete and pushed on `plan/super8-web-ui`; ready for coordinator closeout and Phase P3 (UI Launcher, Core Isolation, and Docs).
