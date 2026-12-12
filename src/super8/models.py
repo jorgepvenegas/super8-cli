@@ -35,6 +35,63 @@ class AspectMode(StrEnum):
     ORIGINAL = "original"
 
 
+class SpliceFlashMode(StrEnum):
+    """Opt-in overexposure light-leak flash placement at clip boundaries."""
+
+    NONE = "none"
+    START = "start"
+    END = "end"
+    BOTH = "both"
+
+
+class Resolution(StrEnum):
+    """Supported Super 8 output resolution presets (4:3 nominal or short-edge cap)."""
+
+    R480P = "480p"
+    R720P = "720p"
+    R1080P = "1080p"
+
+    @property
+    def dimensions(self) -> tuple[int, int]:
+        """Return canonical 4:3 (width, height) dimensions for this resolution preset."""
+        return RESOLUTION_DIMENSIONS[self]
+
+
+_RESOLUTION_DIMENSIONS_MAP: dict[Resolution, tuple[int, int]] = {
+    Resolution.R480P: (640, 480),
+    Resolution.R720P: (960, 720),
+    Resolution.R1080P: (1440, 1080),
+}
+
+RESOLUTION_DIMENSIONS: Mapping[Resolution, tuple[int, int]] = MappingProxyType(
+    _RESOLUTION_DIMENSIONS_MAP
+)
+
+_DIMENSIONS_TO_RESOLUTION: dict[tuple[int, int], Resolution] = {
+    dims: res for res, dims in _RESOLUTION_DIMENSIONS_MAP.items()
+}
+
+
+def dimensions_for_resolution(resolution: Resolution | str) -> tuple[int, int]:
+    """Resolve a resolution preset name or enum to canonical 4:3 (width, height) dimensions."""
+    if isinstance(resolution, Resolution):
+        return RESOLUTION_DIMENSIONS[resolution]
+    normalized = resolution.strip().lower()
+    try:
+        enum_res = Resolution(normalized)
+    except ValueError as exc:
+        valid = ", ".join(member.value for member in Resolution)
+        raise InvalidOptionError(
+            f"Unknown resolution '{resolution}'. Choose one of: {valid}."
+        ) from exc
+    return RESOLUTION_DIMENSIONS[enum_res]
+
+
+def resolution_for_dimensions(width: int, height: int) -> Resolution | None:
+    """Return the matching Resolution preset for standard 4:3 dimensions, or None if custom."""
+    return _DIMENSIONS_TO_RESOLUTION.get((width, height))
+
+
 @dataclass(frozen=True, slots=True)
 class StockPreset:
     """Procedural visual tuning parameters for a Super 8 film stock."""
@@ -63,17 +120,17 @@ _PRESET_MAP: dict[FilmStock, StockPreset] = {
         name="Kodachrome 40",
         description="Warm ambers and rich reds, punchy contrast, and warm highlight halation.",
         monochrome=False,
-        contrast=1.12,
-        brightness=0.01,
-        saturation=1.18,
-        gamma=0.96,
-        shadows_rgb=(0.04, -0.01, -0.05),
-        midtones_rgb=(0.06, 0.02, -0.06),
-        highlights_rgb=(0.08, 0.03, -0.05),
+        contrast=1.15,
+        brightness=0.005,
+        saturation=1.22,
+        gamma=0.95,
+        shadows_rgb=(0.045, -0.012, -0.055),
+        midtones_rgb=(0.075, 0.022, -0.070),
+        highlights_rgb=(0.090, 0.035, -0.055),
         grain_strength=18.0,
-        halation_strength=0.28,
-        halation_radius=10.0,
-        vignette_angle=0.55,
+        halation_strength=0.30,
+        halation_radius=11.0,
+        vignette_angle=0.52,
         weave_amplitude=2.0,
     ),
     FilmStock.EKTACHROME: StockPreset(
@@ -81,17 +138,17 @@ _PRESET_MAP: dict[FilmStock, StockPreset] = {
         name="Ektachrome 100D",
         description="Cooler shadows, vivid blues and cyans, cleaner highlights, and finer grain.",
         monochrome=False,
-        contrast=1.08,
+        contrast=1.10,
         brightness=0.0,
-        saturation=1.12,
-        gamma=1.02,
-        shadows_rgb=(-0.06, 0.01, 0.09),
-        midtones_rgb=(-0.03, 0.02, 0.06),
-        highlights_rgb=(-0.01, 0.01, 0.04),
-        grain_strength=12.0,
-        halation_strength=0.18,
-        halation_radius=8.0,
-        vignette_angle=0.48,
+        saturation=1.14,
+        gamma=1.01,
+        shadows_rgb=(-0.070, 0.015, 0.105),
+        midtones_rgb=(-0.035, 0.022, 0.065),
+        highlights_rgb=(-0.015, 0.010, 0.035),
+        grain_strength=11.0,
+        halation_strength=0.16,
+        halation_radius=7.5,
+        vignette_angle=0.44,
         weave_amplitude=1.5,
     ),
     FilmStock.TRIX: StockPreset(
@@ -99,18 +156,18 @@ _PRESET_MAP: dict[FilmStock, StockPreset] = {
         name="Tri-X 7266",
         description="High-contrast black-and-white reversal stock with pronounced film grain.",
         monochrome=True,
-        contrast=1.28,
-        brightness=-0.02,
+        contrast=1.32,
+        brightness=-0.015,
         saturation=0.0,
-        gamma=0.94,
+        gamma=0.93,
         shadows_rgb=(0.0, 0.0, 0.0),
         midtones_rgb=(0.0, 0.0, 0.0),
         highlights_rgb=(0.0, 0.0, 0.0),
-        grain_strength=26.0,
-        halation_strength=0.22,
-        halation_radius=9.0,
-        vignette_angle=0.62,
-        weave_amplitude=2.5,
+        grain_strength=28.0,
+        halation_strength=0.24,
+        halation_radius=9.5,
+        vignette_angle=0.58,
+        weave_amplitude=2.4,
     ),
 }
 
@@ -150,6 +207,8 @@ class RenderOptions:
     preview_seconds: float | None = None
     preview_start: float = 0.0
     overwrite: bool = False
+    wear: float = 0.0
+    splice_flash: SpliceFlashMode = SpliceFlashMode.NONE
 
     def __post_init__(self) -> None:
         if not isinstance(self.stock, FilmStock):
@@ -158,6 +217,10 @@ class RenderOptions:
             raise InvalidOptionError(f"audio must be an AudioMode, got {self.audio!r}.")
         if not isinstance(self.aspect, AspectMode):
             raise InvalidOptionError(f"aspect must be an AspectMode, got {self.aspect!r}.")
+        if not isinstance(self.splice_flash, SpliceFlashMode):
+            raise InvalidOptionError(
+                f"splice_flash must be a SpliceFlashMode, got {self.splice_flash!r}."
+            )
         if not _is_strict_int(self.fps) or self.fps <= 0:
             raise InvalidOptionError(f"fps must be a positive integer, got {self.fps!r}.")
         if (
@@ -166,6 +229,12 @@ class RenderOptions:
             or not (0.0 <= self.grain <= 2.0)
         ):
             raise InvalidOptionError(f"grain must be between 0.0 and 2.0, got {self.grain!r}.")
+        if (
+            isinstance(self.wear, bool)
+            or not math.isfinite(self.wear)
+            or not (0.0 <= self.wear <= 1.0)
+        ):
+            raise InvalidOptionError(f"wear must be between 0.0 and 1.0, got {self.wear!r}.")
         if not _is_strict_int(self.width) or self.width <= 0 or self.width % 2 != 0:
             raise InvalidOptionError(f"width must be a positive even integer, got {self.width!r}.")
         if not _is_strict_int(self.height) or self.height <= 0 or self.height % 2 != 0:

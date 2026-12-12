@@ -123,11 +123,17 @@ def test_root_and_presets_metadata() -> None:
         assert payload["defaults"]["stock"] == "kodachrome"
         assert payload["defaults"]["fps"] == 18
         assert payload["defaults"]["grain"] == 1.0
+        assert payload["defaults"]["wear"] == 0.0
+        assert payload["defaults"]["splice_flash"] == "none"
         assert payload["defaults"]["border"] is True
         assert payload["defaults"]["audio"] == "vintage"
+        assert payload["defaults"]["resolution"] == "720p"
         assert payload["defaults"]["aspect"] == "crop"
         assert payload["defaults"]["crf"] == 18
         assert set(payload["options"]["stocks"]) == {"kodachrome", "ektachrome", "trix"}
+        assert payload["options"]["resolutions"] == ["480p", "720p", "1080p"]
+        assert payload["options"]["wear_range"] == {"min": 0.0, "max": 1.0, "step": 0.05}
+        assert payload["options"]["splice_flash_modes"] == ["none", "start", "end", "both"]
 
 
 def test_probe_upload_sanitizes_filename_and_cleans_up_invalid_uploads(
@@ -366,8 +372,36 @@ def test_preview_clip_playback_and_command_endpoint(sample_clip_path: Path, tmp_
         assert "--preset trix" in cmd_data["cli_command"]
         assert "--audio silent" in cmd_data["cli_command"]
         assert "--aspect original" in cmd_data["cli_command"]
+        assert "--resolution" not in cmd_data["cli_command"]
+        assert "--wear" not in cmd_data["cli_command"]
+        assert "--splice-flash" not in cmd_data["cli_command"]
         assert "--preview" not in cmd_data["cli_command"]
         assert "-an" in cmd_data["ffmpeg_command"]
+
+        # Verify non-default resolution, wear, and splice_flash flags parse with super8 CLI parser.
+        custom_cmd_resp = client.post(
+            "/api/command",
+            json={
+                "clip_id": clip_id,
+                "stock": "kodachrome",
+                "resolution": "1080p",
+                "wear": 0.45,
+                "splice_flash": "both",
+                "preview": False,
+            },
+        )
+        assert custom_cmd_resp.status_code == 200, custom_cmd_resp.text
+        custom_cmd_data = custom_cmd_resp.json()
+        assert custom_cmd_data["output_dimensions"] == [1440, 1080]
+        assert "--resolution 1080p" in custom_cmd_data["cli_command"]
+        assert "--wear 0.45" in custom_cmd_data["cli_command"]
+        assert "--splice-flash both" in custom_cmd_data["cli_command"]
+        custom_argv = shlex.split(custom_cmd_data["cli_command"])
+        assert custom_argv[0] == "super8"
+        parsed_custom = build_parser().parse_args(custom_argv[1:])
+        assert parsed_custom.resolution == "1080p"
+        assert parsed_custom.wear == pytest.approx(0.45)
+        assert parsed_custom.splice_flash == "both"
 
 
 def test_async_render_job_completes_and_downloads_playable_mp4(
@@ -416,6 +450,64 @@ def test_async_render_job_completes_and_downloads_playable_mp4(
         assert info.has_audio is True
 
 
+def test_preview_frame_and_render_with_resolution_wear_and_splice_flash(
+    sample_clip_path: Path, tmp_path: Path
+) -> None:
+    app = create_app(workspace_dir=tmp_path / "ws_480p_wear")
+    with TestClient(app) as client:
+        probed = _upload_sample_clip(client, sample_clip_path)
+        clip_id = str(probed["clip_id"])
+
+        settings = {
+            "stock": "kodachrome",
+            "resolution": "480p",
+            "wear": 0.5,
+            "splice_flash": "both",
+            "aspect": "crop",
+            "border": True,
+        }
+
+        orig_resp = client.post(
+            "/api/preview-frame",
+            json={"clip_id": clip_id, "timestamp": 0.05, "variant": "original", **settings},
+        )
+        styled_resp = client.post(
+            "/api/preview-frame",
+            json={"clip_id": clip_id, "timestamp": 0.05, "variant": "styled", **settings},
+        )
+        assert orig_resp.status_code == 200, orig_resp.text
+        assert styled_resp.status_code == 200, styled_resp.text
+        assert styled_resp.content != orig_resp.content
+
+        for name, payload_bytes in (
+            ("orig_480p.jpg", orig_resp.content),
+            ("styled_480p.jpg", styled_resp.content),
+        ):
+            frame_file = tmp_path / name
+            frame_file.write_bytes(payload_bytes)
+            frame_info = probe_media(frame_file)
+            assert (frame_info.width, frame_info.height) == (640, 480)
+
+        start_resp = client.post("/api/render", json={"clip_id": clip_id, **settings})
+        assert start_resp.status_code == 202, start_resp.text
+        initial = start_resp.json()
+        assert "--resolution 480p" in initial["cli_command"]
+        assert "--wear 0.5" in initial["cli_command"]
+        assert "--splice-flash both" in initial["cli_command"]
+
+        finished = _poll_job_until_terminal(client, initial["job_id"])
+        assert finished["status"] == "completed", finished
+        dl_resp = client.get(str(finished["download_url"]))
+        assert dl_resp.status_code == 200
+
+        rendered_file = tmp_path / "vacation_reel_480p.mp4"
+        rendered_file.write_bytes(dl_resp.content)
+        info = probe_media(rendered_file)
+        assert (info.width, info.height) == (640, 480)
+        assert info.video_codec == "h264"
+        assert info.has_audio is True
+
+
 def test_async_render_job_reports_ffmpeg_execution_error_cleanly(
     sample_clip_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -455,10 +547,14 @@ def test_validation_path_traversal_unknown_ids_and_lifespan_cleanup(
         probed = _upload_sample_clip(client, sample_clip_path)
         clip_id = str(probed["clip_id"])
 
-        # Invalid stock, grain, crf, fps, timestamp rejected with 422.
+        # Invalid render settings and preview parameters are rejected with 422.
         for bad_payload in (
             {"clip_id": clip_id, "stock": "velvia"},
             {"clip_id": clip_id, "grain": 3.5},
+            {"clip_id": clip_id, "wear": -0.1},
+            {"clip_id": clip_id, "wear": 1.2},
+            {"clip_id": clip_id, "splice_flash": "middle"},
+            {"clip_id": clip_id, "resolution": "4k"},
             {"clip_id": clip_id, "crf": 99},
             {"clip_id": clip_id, "fps": 0},
             {"clip_id": clip_id, "timestamp": -1.0},
@@ -466,6 +562,15 @@ def test_validation_path_traversal_unknown_ids_and_lifespan_cleanup(
         ):
             resp = client.post("/api/preview-frame", json=bad_payload)
             assert resp.status_code == 422, (bad_payload, resp.text)
+
+        for endpoint in ("/api/preview-clip", "/api/command", "/api/render"):
+            for bad_field in (
+                {"resolution": "4k"},
+                {"wear": 1.5},
+                {"splice_flash": "flash"},
+            ):
+                resp = client.post(endpoint, json={"clip_id": clip_id, **bad_field})
+                assert resp.status_code == 422, (endpoint, bad_field, resp.text)
 
         # Unknown valid hex IDs return 404.
         unknown_id = "0" * 32

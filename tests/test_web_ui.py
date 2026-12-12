@@ -140,6 +140,10 @@ def test_serves_static_studio_html_css_js_and_health_without_external_cdns() -> 
             "stock-cards",
             "fps-input",
             "grain-slider",
+            "wear-slider",
+            "wear-value",
+            "splice-flash-select",
+            "resolution-select",
             "aspect-select",
             "border-toggle",
             "audio-select",
@@ -156,6 +160,8 @@ def test_serves_static_studio_html_css_js_and_health_without_external_cdns() -> 
         missing_ids = required_ids - parser.ids
         assert not missing_ids, f"Missing required UI control IDs: {sorted(missing_ids)}"
         assert parser.roles.get("error-banner") == "alert"
+        assert parser.select_options["resolution-select"] == ["480p", "720p", "1080p"]
+        assert parser.select_options["splice-flash-select"] == ["none", "start", "end", "both"]
         assert parser.select_options["aspect-select"] == ["crop", "pillarbox", "original"]
         assert parser.select_options["audio-select"] == ["vintage", "silent", "keep"]
 
@@ -185,6 +191,12 @@ def test_app_js_routes_dom_ids_and_security_hygiene() -> None:
     assert "insertAdjacentHTML" not in js
     assert "AbortController" in js
     assert "URL.revokeObjectURL" in js
+
+    # Changing resolution must invalidate the aspect-matched original frame cache key.
+    original_key_match = re.search(r"const nextOriginalKey\s*=\s*`([^`]+)`", js)
+    assert original_key_match is not None
+    assert "${state.settings.aspect}" in original_key_match.group(1)
+    assert "${state.settings.resolution}" in original_key_match.group(1)
 
     # Every getElementById(...) call in app.js must resolve to a real element in index.html.
     parser = _IdAndControlParser()
@@ -268,6 +280,9 @@ def test_end_to_end_ui_session_workflow(sample_ui_clip: Path, tmp_path: Path) ->
             "stock": "ektachrome",
             "fps": 24,
             "grain": 0.9,
+            "wear": 0.4,
+            "splice_flash": "both",
+            "resolution": "480p",
             "border": True,
             "audio": "vintage",
             "aspect": "crop",
@@ -289,6 +304,19 @@ def test_end_to_end_ui_session_workflow(sample_ui_clip: Path, tmp_path: Path) ->
         assert styled_resp.content.startswith(b"\xff\xd8\xff")
         assert orig_resp.content != styled_resp.content
 
+        orig_frame_path = tmp_path / "ui_orig_480p.jpg"
+        orig_frame_path.write_bytes(orig_resp.content)
+        styled_frame_path = tmp_path / "ui_styled_480p.jpg"
+        styled_frame_path.write_bytes(styled_resp.content)
+        assert (probe_media(orig_frame_path).width, probe_media(orig_frame_path).height) == (
+            640,
+            480,
+        )
+        assert (probe_media(styled_frame_path).width, probe_media(styled_frame_path).height) == (
+            640,
+            480,
+        )
+
         # 4. Render and fetch a playable short preview MP4.
         preview_resp = client.post(
             "/api/preview-clip",
@@ -308,8 +336,12 @@ def test_end_to_end_ui_session_workflow(sample_ui_clip: Path, tmp_path: Path) ->
         )
         assert cmd_resp.status_code == 200
         cmd_data = cmd_resp.json()
+        assert cmd_data["output_dimensions"] == [640, 480]
         assert cmd_data["cli_command"].startswith("super8 ")
         assert "--preset ektachrome" in cmd_data["cli_command"]
+        assert "--resolution 480p" in cmd_data["cli_command"]
+        assert "--wear 0.4" in cmd_data["cli_command"]
+        assert "--splice-flash both" in cmd_data["cli_command"]
         assert cmd_data["ffmpeg_command"].startswith("ffmpeg ")
 
         # 6. Submit async full render, poll until completion, and download playable MP4.
@@ -338,7 +370,7 @@ def test_end_to_end_ui_session_workflow(sample_ui_clip: Path, tmp_path: Path) ->
         exported = tmp_path / "studio_test_clip_super8.mp4"
         exported.write_bytes(dl_resp.content)
         exported_info = probe_media(exported)
-        assert (exported_info.width, exported_info.height) == (960, 720)
+        assert (exported_info.width, exported_info.height) == (640, 480)
         assert exported_info.fps == pytest.approx(24.0, abs=0.5)
         assert exported_info.video_codec == "h264"
         assert exported_info.has_audio is True

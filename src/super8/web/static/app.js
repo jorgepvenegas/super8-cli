@@ -5,8 +5,11 @@ const FALLBACK_DEFAULTS = {
   stock: "kodachrome",
   fps: 18,
   grain: 1.0,
+  wear: 0.0,
+  splice_flash: "none",
   border: true,
   audio: "vintage",
+  resolution: "720p",
   aspect: "crop",
   crf: 18,
 };
@@ -97,6 +100,10 @@ const el = {
   fpsPresetBtns: Array.from(document.querySelectorAll("[data-fps-preset]")),
   grainSlider: document.getElementById("grain-slider"),
   grainValue: document.getElementById("grain-value"),
+  wearSlider: document.getElementById("wear-slider"),
+  wearValue: document.getElementById("wear-value"),
+  spliceFlashSelect: document.getElementById("splice-flash-select"),
+  resolutionSelect: document.getElementById("resolution-select"),
   aspectSelect: document.getElementById("aspect-select"),
   borderToggle: document.getElementById("border-toggle"),
   audioSelect: document.getElementById("audio-select"),
@@ -204,8 +211,11 @@ function buildRenderSettingsPayload() {
     stock: state.settings.stock,
     fps: state.settings.fps,
     grain: state.settings.grain,
+    wear: state.settings.wear,
+    splice_flash: state.settings.splice_flash,
     border: state.settings.border,
     audio: state.settings.audio,
+    resolution: state.settings.resolution,
     aspect: state.settings.aspect,
     crf: state.settings.crf,
   };
@@ -278,6 +288,10 @@ function syncControlsFromState() {
   }
   el.grainSlider.value = String(state.settings.grain);
   el.grainValue.textContent = state.settings.grain.toFixed(2);
+  el.wearSlider.value = String(state.settings.wear);
+  el.wearValue.textContent = state.settings.wear.toFixed(2);
+  el.spliceFlashSelect.value = state.settings.splice_flash;
+  el.resolutionSelect.value = state.settings.resolution;
   el.aspectSelect.value = state.settings.aspect;
   el.borderToggle.checked = state.settings.border;
   el.audioSelect.value = state.settings.audio;
@@ -366,7 +380,7 @@ async function refreshPreviewFrames() {
   state.frameAbortController = controller;
   const requestSeq = ++state.frameRequestSeq;
 
-  const nextOriginalKey = `${state.clip.clip_id}|${state.timestamp.toFixed(3)}|${state.settings.aspect}`;
+  const nextOriginalKey = `${state.clip.clip_id}|${state.timestamp.toFixed(3)}|${state.settings.aspect}|${state.settings.resolution}`;
   const needOriginal = state.originalCacheKey !== nextOriginalKey || !state.originalObjectUrl;
 
   el.stillLoading.hidden = false;
@@ -980,6 +994,22 @@ function bindEvents() {
   el.grainSlider.addEventListener("input", () => {
     state.settings.grain = clamp(Number(el.grainSlider.value), 0, 2);
     el.grainValue.textContent = state.settings.grain.toFixed(2);
+    onSettingsChanged({ visualFrame: true });
+  });
+
+  el.wearSlider.addEventListener("input", () => {
+    state.settings.wear = clamp(Number(el.wearSlider.value), 0, 1);
+    el.wearValue.textContent = state.settings.wear.toFixed(2);
+    onSettingsChanged({ visualFrame: true });
+  });
+
+  el.spliceFlashSelect.addEventListener("change", () => {
+    state.settings.splice_flash = el.spliceFlashSelect.value;
+    onSettingsChanged({ visualFrame: true });
+  });
+
+  el.resolutionSelect.addEventListener("change", () => {
+    state.settings.resolution = el.resolutionSelect.value;
     onSettingsChanged({ visualFrame: true });
   });
 

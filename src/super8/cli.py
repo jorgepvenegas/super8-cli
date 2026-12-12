@@ -10,7 +10,16 @@ from super8 import __version__
 from super8.batch import discover_inputs, resolve_targets
 from super8.errors import OutputExistsError, Super8Error
 from super8.ffmpeg import find_binary, format_command
-from super8.models import STOCK_PRESETS, AspectMode, AudioMode, FilmStock, RenderOptions
+from super8.models import (
+    STOCK_PRESETS,
+    AspectMode,
+    AudioMode,
+    FilmStock,
+    RenderOptions,
+    Resolution,
+    SpliceFlashMode,
+    dimensions_for_resolution,
+)
 from super8.pipeline import render_video
 
 DEFAULT_PREVIEW_SECONDS = 5.0
@@ -63,6 +72,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Film grain intensity multiplier from 0.0 to 2.0 (default: %(default)s).",
     )
     parser.add_argument(
+        "--wear",
+        type=float,
+        default=0.0,
+        help=(
+            "Procedural film wear (sparse dust specks and vertical scratches) intensity "
+            "from 0.0 to 1.0 (default: %(default)s)."
+        ),
+    )
+    parser.add_argument(
+        "--splice-flash",
+        choices=[mode.value for mode in SpliceFlashMode],
+        default=SpliceFlashMode.NONE.value,
+        help=(
+            "Optional overexposure light-leak flash at clip boundaries: "
+            "none, start, end, or both (default: %(default)s)."
+        ),
+    )
+    parser.add_argument(
         "--border",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -75,12 +102,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Audio treatment mode: vintage, silent, or keep (default: %(default)s).",
     )
     parser.add_argument(
+        "--resolution",
+        choices=[res.value for res in Resolution],
+        default=Resolution.R720P.value,
+        help=(
+            "Output resolution preset: 480p (640x480), 720p (960x720), or 1080p (1440x1080) "
+            "for 4:3, or short-edge cap with --aspect original (default: %(default)s)."
+        ),
+    )
+    parser.add_argument(
         "--aspect",
         choices=[mode.value for mode in AspectMode],
         default=AspectMode.CROP.value,
         help=(
             "Output aspect ratio handling: crop (4:3 center crop), pillarbox (4:3 with bars), "
-            "or original (preserve source aspect ratio at Super 8 720p scale; "
+            "or original (preserve source aspect ratio with short edge capped by --resolution; "
             "default: %(default)s)."
         ),
     )
@@ -156,13 +192,18 @@ def _build_options(args: argparse.Namespace) -> tuple[RenderOptions, bool]:
     else:
         preview_seconds = None
 
+    width, height = dimensions_for_resolution(args.resolution)
     options = RenderOptions(
         stock=FilmStock(args.preset),
         fps=args.fps,
         grain=args.grain,
+        wear=args.wear,
+        splice_flash=SpliceFlashMode(args.splice_flash),
         border=bool(args.border),
         audio=AudioMode(args.audio),
         aspect=AspectMode(args.aspect),
+        width=width,
+        height=height,
         crf=args.crf,
         preview_seconds=preview_seconds,
         preview_start=args.preview_start,

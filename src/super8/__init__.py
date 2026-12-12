@@ -16,8 +16,12 @@ from super8.models import (
     FilmStock,
     MediaInfo,
     RenderOptions,
+    Resolution,
+    SpliceFlashMode,
     StockPreset,
+    dimensions_for_resolution,
     get_preset,
+    resolution_for_dimensions,
 )
 from super8.pipeline import RenderResult, render_video
 
@@ -36,10 +40,14 @@ __all__ = [
     "OutputExistsError",
     "RenderOptions",
     "RenderResult",
+    "Resolution",
+    "SpliceFlashMode",
     "StockPreset",
     "Super8Error",
     "__version__",
     "build_ffmpeg_command",
+    "dimensions_for_resolution",
     "get_preset",
     "render_video",
+    "resolution_for_dimensions",
 ]

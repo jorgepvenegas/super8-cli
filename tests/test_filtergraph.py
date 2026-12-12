@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,9 @@ from super8.models import (
     FilmStock,
     MediaInfo,
     RenderOptions,
+    Resolution,
+    SpliceFlashMode,
+    dimensions_for_resolution,
     get_preset,
 )
 from super8.pipeline import (
@@ -534,3 +538,301 @@ def test_render_preview_frame_clamps_timestamp_and_writes_valid_jpeg(tmp_path: P
     original_info = probe_media(original_out)
     assert (styled_info.width, styled_info.height) == (960, 720)
     assert (original_info.width, original_info.height) == (960, 720)
+
+
+@pytest.mark.parametrize(
+    ("resolution", "aspect", "src_size", "expected_size"),
+    [
+        (Resolution.R480P, AspectMode.CROP, (3840, 2160), (640, 480)),
+        (Resolution.R720P, AspectMode.CROP, (3840, 2160), (960, 720)),
+        (Resolution.R1080P, AspectMode.CROP, (3840, 2160), (1440, 1080)),
+        (Resolution.R480P, AspectMode.PILLARBOX, (1920, 1080), (640, 480)),
+        (Resolution.R720P, AspectMode.PILLARBOX, (1920, 1080), (960, 720)),
+        (Resolution.R1080P, AspectMode.PILLARBOX, (1920, 1080), (1440, 1080)),
+        (Resolution.R480P, AspectMode.ORIGINAL, (3840, 2160), (854, 480)),
+        (Resolution.R720P, AspectMode.ORIGINAL, (3840, 2160), (1280, 720)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (3840, 2160), (1920, 1080)),
+        (Resolution.R480P, AspectMode.ORIGINAL, (2160, 3840), (480, 854)),
+        (Resolution.R720P, AspectMode.ORIGINAL, (2160, 3840), (720, 1280)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (2160, 3840), (1080, 1920)),
+        (Resolution.R1080P, AspectMode.ORIGINAL, (640, 360), (640, 360)),
+    ],
+)
+def test_resolution_presets_produce_even_dimensions_across_aspect_modes(
+    resolution: Resolution,
+    aspect: AspectMode,
+    src_size: tuple[int, int],
+    expected_size: tuple[int, int],
+) -> None:
+    width, height = dimensions_for_resolution(resolution)
+    options = RenderOptions(aspect=aspect, width=width, height=height, border=True)
+    media = MediaInfo(
+        width=src_size[0],
+        height=src_size[1],
+        fps=30.0,
+        duration=4.0,
+        has_audio=False,
+        video_codec="h264",
+    )
+
+    out_w, out_h = resolve_output_dimensions(options, media)
+    assert (out_w, out_h) == expected_size
+    assert out_w % 2 == 0
+    assert out_h % 2 == 0
+
+    fc = build_filter_complex(
+        options, get_preset(FilmStock.KODACHROME), has_audio=False, media_info=media
+    )
+    assert f"crop={out_w}:{out_h}:x=" in fc
+    assert f"color=c=black:s={out_w}x{out_h}:d=1:r=1,trim=end_frame=1,format=rgba,geq=" in fc
+
+
+def _extract_spatial_params(filter_complex: str) -> tuple[float, float, int]:
+    sigma_match = re.search(r"gblur=sigma=([0-9.]+)", filter_complex)
+    weave_match = re.search(r"crop=\d+:\d+:x=\d+\+([0-9.]+)\*sin", filter_complex)
+    unsharp_match = re.search(r"unsharp=(\d+):(\d+):", filter_complex)
+    assert sigma_match is not None
+    assert weave_match is not None
+    assert unsharp_match is not None
+    assert unsharp_match.group(1) == unsharp_match.group(2)
+    return float(sigma_match.group(1)), float(weave_match.group(1)), int(unsharp_match.group(1))
+
+
+def test_resolution_scales_spatial_filters_proportionally_across_tiers_and_aspects() -> None:
+    preset = get_preset(FilmStock.KODACHROME)
+
+    params_by_res: dict[Resolution, tuple[float, float, int]] = {}
+    for res in Resolution:
+        width, height = res.dimensions
+        fc = build_filter_complex(
+            RenderOptions(width=width, height=height), preset, has_audio=False
+        )
+        params_by_res[res] = _extract_spatial_params(fc)
+
+    sigma_480, weave_480, unsharp_480 = params_by_res[Resolution.R480P]
+    sigma_720, weave_720, unsharp_720 = params_by_res[Resolution.R720P]
+    sigma_1080, weave_1080, unsharp_1080 = params_by_res[Resolution.R1080P]
+
+    assert sigma_480 < sigma_720 < sigma_1080
+    assert sigma_480 == pytest.approx(preset.halation_radius * (480.0 / 720.0), abs=0.02)
+    assert sigma_720 == pytest.approx(preset.halation_radius, abs=0.02)
+    assert sigma_1080 == pytest.approx(preset.halation_radius * 1.5, abs=0.02)
+
+    assert weave_480 < weave_720 < weave_1080
+    assert weave_480 == pytest.approx(preset.weave_amplitude * (480.0 / 720.0), abs=0.02)
+    assert weave_720 == pytest.approx(preset.weave_amplitude, abs=0.02)
+    assert weave_1080 == pytest.approx(preset.weave_amplitude * 1.5, abs=0.02)
+
+    assert (unsharp_480, unsharp_720, unsharp_1080) == (3, 5, 7)
+
+    # Identical short-edge tier yields identical spatial parameters across 4:3, 16:9, and 9:16.
+    for res in Resolution:
+        width, height = res.dimensions
+        expected_params = params_by_res[res]
+        for src_w, src_h in ((3840, 2160), (2160, 3840)):
+            media = MediaInfo(
+                width=src_w,
+                height=src_h,
+                fps=30.0,
+                duration=4.0,
+                has_audio=False,
+                video_codec="h264",
+            )
+            fc = build_filter_complex(
+                RenderOptions(aspect=AspectMode.ORIGINAL, width=width, height=height),
+                preset,
+                has_audio=False,
+                media_info=media,
+            )
+            assert _extract_spatial_params(fc) == expected_params
+
+    # Very small custom dimensions clamp sigma >= 0.5 and keep unsharp kernel odd in [3, 13].
+    tiny_fc = build_filter_complex(
+        RenderOptions(width=32, height=32, border=False), preset, has_audio=False
+    )
+    tiny_sigma, _tiny_weave, tiny_unsharp = _extract_spatial_params(tiny_fc)
+    assert tiny_sigma >= 0.5
+    assert 3 <= tiny_unsharp <= 13
+    assert tiny_unsharp % 2 == 1
+
+
+def test_wear_zero_emits_no_wear_nodes_and_positive_wear_scales_deterministically() -> None:
+    preset = get_preset(FilmStock.KODACHROME)
+    clean_bordered = build_filter_complex(
+        RenderOptions(wear=0.0, border=True), preset, has_audio=False
+    )
+    clean_unbordered = build_filter_complex(
+        RenderOptions(wear=0.0, border=False), preset, has_audio=False
+    )
+    assert "drawbox=" not in clean_bordered
+    assert "drawbox=" not in clean_unbordered
+    assert "geq=" not in clean_unbordered
+
+    low = build_filter_complex(RenderOptions(wear=0.2, border=False), preset, has_audio=False)
+    mid = build_filter_complex(RenderOptions(wear=0.5, border=False), preset, has_audio=False)
+    high = build_filter_complex(RenderOptions(wear=1.0, border=False), preset, has_audio=False)
+    high_repeat = build_filter_complex(
+        RenderOptions(wear=1.0, border=False), preset, has_audio=False
+    )
+
+    assert high == high_repeat
+    assert "geq=" not in high
+
+    low_boxes = re.findall(r"drawbox=[^,;]+", low)
+    mid_boxes = re.findall(r"drawbox=[^,;]+", mid)
+    high_boxes = re.findall(r"drawbox=[^,;]+", high)
+    assert 0 < len(low_boxes) < len(mid_boxes) < len(high_boxes)
+
+    # Includes both full-height vertical scratches (h=ih) and localized dust specks (h=<px>).
+    assert any(":h=ih:" in box for box in high_boxes)
+    assert any(re.search(r":h=\d+:", box) for box in high_boxes)
+
+    # All wear primitives are strictly achromatic white/black so Tri-X stays monochrome.
+    for box in high_boxes:
+        assert re.search(r":color=(white|black)@[0-9.]+:", box)
+
+    # Alpha opacity scales up with wear intensity.
+    low_max_alpha = max(float(m) for m in re.findall(r":color=(?:white|black)@([0-9.]+):", low))
+    high_max_alpha = max(float(m) for m in re.findall(r":color=(?:white|black)@([0-9.]+):", high))
+    assert high_max_alpha > low_max_alpha
+
+    # Wear geometry scales with resolution (1080p > 480p).
+    w480, h480 = Resolution.R480P.dimensions
+    w1080, h1080 = Resolution.R1080P.dimensions
+    fc_480 = build_filter_complex(
+        RenderOptions(wear=1.0, width=w480, height=h480, border=False), preset, has_audio=False
+    )
+    fc_1080 = build_filter_complex(
+        RenderOptions(wear=1.0, width=w1080, height=h1080, border=False), preset, has_audio=False
+    )
+    max_w_480 = max(int(m) for m in re.findall(r"drawbox=x=\d+:y=\d+:w=(\d+):", fc_480))
+    max_w_1080 = max(int(m) for m in re.findall(r"drawbox=x=\d+:y=\d+:w=(\d+):", fc_1080))
+    assert max_w_1080 > max_w_480
+
+    # When border is enabled, wear sits before the gate border overlay.
+    wear_bordered = build_filter_complex(
+        RenderOptions(wear=0.6, border=True), preset, has_audio=False
+    )
+    assert wear_bordered.index("drawbox=") < wear_bordered.index("[vgraded]")
+
+
+def test_splice_flash_modes_duration_handling_and_trix_neutrality() -> None:
+    media = _sample_media(has_audio=False)
+    koda = get_preset(FilmStock.KODACHROME)
+    trix = get_preset(FilmStock.TRIX)
+
+    none_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.NONE), koda, has_audio=False, media_info=media
+    )
+    assert "drawbox=" not in none_fc
+    assert none_fc.count("eval=frame") == 1  # flicker only
+
+    start_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.START), koda, has_audio=False, media_info=media
+    )
+    end_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.END), koda, has_audio=False, media_info=media
+    )
+    both_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.BOTH), koda, has_audio=False, media_info=media
+    )
+
+    assert start_fc.count("eval=frame") == 2
+    assert end_fc.count("eval=frame") == 2
+    assert both_fc.count("eval=frame") == 2
+    assert "clip(1-t/0.280" in start_fc
+    assert "11.720" not in start_fc
+    assert "clip((t-11.720)/0.280" in end_fc
+    assert "clip(1-t/" not in end_fc
+    assert "clip(1-t/0.280" in both_fc
+    assert "clip((t-11.720)/0.280" in both_fc
+
+    # Color stocks use warm white/amber bands; Tri-X uses pure neutral white only.
+    for color_hex in ("0xFFF4DC", "0xFFD998", "0xFFC06E"):
+        assert color_hex in both_fc
+
+    trix_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.TRIX, splice_flash=SpliceFlashMode.BOTH),
+        trix,
+        has_audio=False,
+        media_info=media,
+    )
+    assert "0xFFFFFF" in trix_fc
+    for warm_hex in ("0xFFF4DC", "0xFFD998", "0xFFC06E"):
+        assert warm_hex not in trix_fc
+
+    # Missing or zero duration safely omits tail flash without raising.
+    end_no_media = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.END), koda, has_audio=False, media_info=None
+    )
+    assert end_no_media == none_fc
+
+    zero_media = MediaInfo(
+        width=1280, height=720, fps=30.0, duration=0.0, has_audio=False, video_codec="h264"
+    )
+    end_zero_dur = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.END),
+        koda,
+        has_audio=False,
+        media_info=zero_media,
+    )
+    assert end_zero_dur == none_fc
+
+    both_no_media = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.BOTH), koda, has_audio=False, media_info=None
+    )
+    assert both_no_media == start_fc
+
+    # Preview-sliced renders place tail flash at the sliced duration rather than source duration.
+    sliced_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.END, preview_start=2.0, preview_seconds=3.0),
+        koda,
+        has_audio=False,
+        media_info=media,
+    )
+    assert "clip((t-2.720)/0.280" in sliced_fc
+
+    # Very short clips clamp flash duration to half the clip duration.
+    short_media = MediaInfo(
+        width=1280, height=720, fps=30.0, duration=0.30, has_audio=False, video_codec="h264"
+    )
+    short_fc = build_filter_complex(
+        RenderOptions(splice_flash=SpliceFlashMode.BOTH),
+        koda,
+        has_audio=False,
+        media_info=short_media,
+    )
+    assert "clip(1-t/0.150" in short_fc
+    assert "clip((t-0.150)/0.150" in short_fc
+
+
+def test_build_preview_frame_command_applies_timestamp_offset_for_wear_and_splice_flash() -> None:
+    media = _sample_media(has_audio=True)
+    options = RenderOptions(
+        wear=0.6,
+        splice_flash=SpliceFlashMode.BOTH,
+        preview_seconds=2.0,
+        overwrite=True,
+    )
+
+    mid_cmd = build_preview_frame_command(
+        "in.mp4", "mid.jpg", options, media, timestamp=4.5, styled=True
+    )
+    mid_fc = _extract_filter_complex(mid_cmd)
+    assert "(t+4.5)" in mid_fc
+    # Single-frame preview targets the full source clip duration (12.0s), not preview_seconds.
+    assert "11.720" in mid_fc
+
+    start_cmd = build_preview_frame_command(
+        "in.mp4", "start.jpg", options, media, timestamp=0.0, styled=True
+    )
+    start_fc = _extract_filter_complex(start_cmd)
+    assert "(t+0" not in start_fc
+    assert "clip(1-t/0.280" in start_fc
+
+    original_cmd = build_preview_frame_command(
+        "in.mp4", "orig.jpg", options, media, timestamp=4.5, styled=False
+    )
+    original_fc = _extract_filter_complex(original_cmd)
+    assert "drawbox=" not in original_fc
+    assert "eval=frame" not in original_fc

@@ -23,7 +23,14 @@ from super8.errors import (
 )
 from super8.ffmpeg import probe_media
 from super8.filtergraph import resolve_output_dimensions
-from super8.models import STOCK_PRESETS, AspectMode, AudioMode, FilmStock
+from super8.models import (
+    STOCK_PRESETS,
+    AspectMode,
+    AudioMode,
+    FilmStock,
+    Resolution,
+    SpliceFlashMode,
+)
 from super8.pipeline import render_preview_frame, render_video
 from super8.web.jobs import (
     JobStatus,
@@ -147,11 +154,14 @@ def create_app(
             defaults=RenderSettingsModel(),
             options={
                 "stocks": [member.value for member in FilmStock],
+                "resolutions": [member.value for member in Resolution],
                 "audio_modes": [member.value for member in AudioMode],
                 "aspect_modes": [member.value for member in AspectMode],
+                "splice_flash_modes": [member.value for member in SpliceFlashMode],
                 "fps_presets": [18, 24],
                 "fps_range": {"min": 1, "max": 120},
                 "grain_range": {"min": 0.0, "max": 2.0, "step": 0.05},
+                "wear_range": {"min": 0.0, "max": 1.0, "step": 0.05},
                 "crf_range": {"min": 0, "max": 51},
                 "preview_seconds_range": {
                     "min": MIN_PREVIEW_CLIP_SECONDS,

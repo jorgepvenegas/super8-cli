@@ -12,9 +12,10 @@ import pytest
 
 from super8 import __version__
 from super8.batch import discover_inputs, resolve_targets
-from super8.cli import main
+from super8.cli import _build_options, build_parser, main
 from super8.errors import InvalidOptionError
 from super8.ffmpeg import probe_media, run_ffmpeg
+from super8.models import SpliceFlashMode
 
 
 @pytest.fixture(scope="module")
@@ -61,9 +62,12 @@ def test_help_and_version_and_list_presets(capsys: pytest.CaptureFixture[str]) -
         "--preset",
         "--fps",
         "--grain",
+        "--wear",
+        "--splice-flash",
         "--border",
         "--no-border",
         "--audio",
+        "--resolution",
         "--aspect",
         "--crf",
         "--preview",
@@ -75,6 +79,8 @@ def test_help_and_version_and_list_presets(capsys: pytest.CaptureFixture[str]) -
         "--version",
     ):
         assert flag in help_out
+    assert "{480p,720p,1080p}" in help_out
+    assert "{none,start,end,both}" in help_out
 
     with pytest.raises(SystemExit) as version_exit:
         main(["--version"])
@@ -358,6 +364,8 @@ def test_existing_output_requires_overwrite_flag(
     [
         ["--fps", "0"],
         ["--grain", "3.0"],
+        ["--wear", "-0.1"],
+        ["--wear", "1.5"],
         ["--crf", "99"],
         ["--preview-seconds", "0"],
         ["--preview-start", "-1"],
@@ -437,3 +445,209 @@ def test_cli_aspect_original_preserves_source_aspect_ratio(
     info = probe_media(out_file)
     assert (info.width, info.height) == (640, 360)
     assert info.fps == pytest.approx(18.0, abs=0.2)
+
+
+@pytest.mark.parametrize(
+    "bad_args",
+    [
+        ["--resolution", "4k"],
+        ["--resolution", "360p"],
+        ["--splice-flash", "middle"],
+    ],
+)
+def test_invalid_choice_flags_rejected_by_argparse(
+    sample_clip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    bad_args: list[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main([str(sample_clip), "-o", str(tmp_path / "out.mp4"), *bad_args])
+    assert exc_info.value.code == 2
+    err = capsys.readouterr().err
+    assert "invalid choice" in err
+
+
+def test_build_options_defaults_and_new_flags() -> None:
+    parser = build_parser()
+
+    default_opts, default_preview = _build_options(parser.parse_args(["clip.mp4"]))
+    assert default_preview is False
+    assert (default_opts.width, default_opts.height) == (960, 720)
+    assert default_opts.wear == 0.0
+    assert default_opts.splice_flash is SpliceFlashMode.NONE
+
+    custom_opts, custom_preview = _build_options(
+        parser.parse_args(
+            [
+                "clip.mp4",
+                "--resolution",
+                "1080p",
+                "--wear",
+                "0.45",
+                "--splice-flash",
+                "end",
+            ]
+        )
+    )
+    assert custom_preview is False
+    assert (custom_opts.width, custom_opts.height) == (1440, 1080)
+    assert custom_opts.wear == pytest.approx(0.45)
+    assert custom_opts.splice_flash is SpliceFlashMode.END
+
+
+def test_cli_resolution_presets_end_to_end(
+    sample_clip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out_480 = tmp_path / "out_480p.mp4"
+    assert (
+        main(
+            [
+                str(sample_clip),
+                "-o",
+                str(out_480),
+                "--resolution",
+                "480p",
+                "--preview-seconds",
+                "0.4",
+                "--audio",
+                "silent",
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().err == ""
+    info_480 = probe_media(out_480)
+    assert (info_480.width, info_480.height) == (640, 480)
+    assert info_480.video_codec == "h264"
+
+    out_1080 = tmp_path / "out_1080p.mp4"
+    assert (
+        main(
+            [
+                str(sample_clip),
+                "-o",
+                str(out_1080),
+                "--resolution",
+                "1080p",
+                "--preview-seconds",
+                "0.4",
+                "--audio",
+                "silent",
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().err == ""
+    info_1080 = probe_media(out_1080)
+    assert (info_1080.width, info_1080.height) == (1440, 1080)
+    assert info_1080.video_codec == "h264"
+
+    # Verify --resolution 480p caps a 720p 16:9 clip's short edge to 480 in original aspect mode.
+    hd_clip = tmp_path / "hd_720p.mp4"
+    run_ffmpeg(
+        [
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=duration=0.6:size=1280x720:rate=24",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(hd_clip),
+        ]
+    )
+    out_orig_480 = tmp_path / "out_orig_480p.mp4"
+    assert (
+        main(
+            [
+                str(hd_clip),
+                "-o",
+                str(out_orig_480),
+                "--resolution",
+                "480p",
+                "--aspect",
+                "original",
+                "--audio",
+                "silent",
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().err == ""
+    info_orig = probe_media(out_orig_480)
+    assert (info_orig.width, info_orig.height) == (854, 480)
+    assert info_orig.video_codec == "h264"
+
+
+def test_cli_wear_and_splice_flash_dry_run_and_end_to_end(
+    sample_clip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def _extract_filtergraph(cli_args: list[str]) -> str:
+        code = main([str(sample_clip), "-o", str(tmp_path / "dry.mp4"), "--dry-run", *cli_args])
+        assert code == 0
+        out = capsys.readouterr().out.strip()
+        tokens = shlex.split(out)
+        return tokens[tokens.index("-filter_complex") + 1]
+
+    default_graph = _extract_filtergraph([])
+    assert "drawbox=" not in default_graph
+
+    explicit_off_graph = _extract_filtergraph(["--wear", "0", "--splice-flash", "none"])
+    assert "drawbox=" not in explicit_off_graph
+
+    wear_graph = _extract_filtergraph(["--wear", "0.6"])
+    assert "drawbox=" in wear_graph
+
+    flash_graph = _extract_filtergraph(["--splice-flash", "start"])
+    assert "drawbox=" in flash_graph
+
+    # Full end-to-end render with wear + both splice flashes + vintage audio.
+    out_both = tmp_path / "wear_flash_both.mp4"
+    exit_code = main(
+        [
+            str(sample_clip),
+            "-o",
+            str(out_both),
+            "--wear",
+            "0.6",
+            "--splice-flash",
+            "both",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    info_both = probe_media(out_both)
+    assert (info_both.width, info_both.height) == (960, 720)
+    assert info_both.video_codec == "h264"
+    assert info_both.has_audio is True
+    assert info_both.audio_codec == "aac"
+
+    for mode in ("start", "end"):
+        out_mode = tmp_path / f"flash_{mode}.mp4"
+        code = main(
+            [
+                str(sample_clip),
+                "-o",
+                str(out_mode),
+                "--splice-flash",
+                mode,
+                "--preview-seconds",
+                "0.6",
+                "--audio",
+                "silent",
+            ]
+        )
+        assert code == 0
+        assert capsys.readouterr().err == ""
+        info_mode = probe_media(out_mode)
+        assert (info_mode.width, info_mode.height) == (960, 720)
+        assert info_mode.video_codec == "h264"
