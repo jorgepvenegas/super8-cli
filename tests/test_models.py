@@ -1,0 +1,127 @@
+"""Unit tests for film stock presets and render option validation."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from super8 import (
+    STOCK_PRESETS,
+    AspectMode,
+    AudioMode,
+    FilmStock,
+    InvalidOptionError,
+    RenderOptions,
+    get_preset,
+)
+
+
+def test_default_render_options_match_spec() -> None:
+    opts = RenderOptions()
+
+    assert opts.stock is FilmStock.KODACHROME
+    assert opts.fps == 18
+    assert opts.grain == 1.0
+    assert opts.border is True
+    assert opts.audio is AudioMode.VINTAGE
+    assert opts.aspect is AspectMode.CROP
+    assert opts.width == 960
+    assert opts.height == 720
+    assert opts.preview_seconds is None
+    assert opts.preview_start == 0.0
+    assert opts.overwrite is False
+
+
+def test_all_film_stocks_have_distinct_presets() -> None:
+    assert set(STOCK_PRESETS) == {FilmStock.KODACHROME, FilmStock.EKTACHROME, FilmStock.TRIX}
+
+    kodachrome = get_preset(FilmStock.KODACHROME)
+    ektachrome = get_preset("EKTACHROME")
+    trix = get_preset(" trix ")
+
+    assert kodachrome.monochrome is False
+    assert ektachrome.monochrome is False
+    assert trix.monochrome is True
+    assert trix.saturation == 0.0
+
+    # Kodachrome is warmer (positive red/negative blue) whereas Ektachrome leans cool/blue.
+    assert kodachrome.midtones_rgb[0] > ektachrome.midtones_rgb[0]
+    assert ektachrome.shadows_rgb[2] > kodachrome.shadows_rgb[2]
+
+    # Ektachrome has finer grain than Kodachrome; Tri-X has the most pronounced grain.
+    assert ektachrome.grain_strength < kodachrome.grain_strength < trix.grain_strength
+    assert trix.contrast > kodachrome.contrast
+
+
+def test_get_preset_rejects_unknown_stock() -> None:
+    with pytest.raises(InvalidOptionError, match="Unknown film stock"):
+        get_preset("velvia")
+
+
+@pytest.mark.parametrize("fps", [0, -18, True])
+def test_render_options_rejects_invalid_fps(fps: int) -> None:
+    with pytest.raises(InvalidOptionError, match="fps"):
+        RenderOptions(fps=fps)
+
+
+@pytest.mark.parametrize("grain", [-0.1, 2.1, math.nan, math.inf])
+def test_render_options_rejects_out_of_range_grain(grain: float) -> None:
+    with pytest.raises(InvalidOptionError, match="grain"):
+        RenderOptions(grain=grain)
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        (0, 720),
+        (-960, 720),
+        (961, 720),
+        (960, 721),
+        (960, 0),
+    ],
+)
+def test_render_options_rejects_invalid_dimensions(width: int, height: int) -> None:
+    with pytest.raises(InvalidOptionError, match=r"width|height"):
+        RenderOptions(width=width, height=height)
+
+
+@pytest.mark.parametrize("crf", [-1, 52])
+def test_render_options_rejects_invalid_crf(crf: int) -> None:
+    with pytest.raises(InvalidOptionError, match="crf"):
+        RenderOptions(crf=crf)
+
+
+@pytest.mark.parametrize("preview_start", [-0.5, math.nan, math.inf])
+def test_render_options_rejects_invalid_preview_start(preview_start: float) -> None:
+    with pytest.raises(InvalidOptionError, match="preview_start"):
+        RenderOptions(preview_start=preview_start)
+
+
+@pytest.mark.parametrize("preview_seconds", [0.0, -3.0, math.nan, math.inf])
+def test_render_options_rejects_invalid_preview_seconds(preview_seconds: float) -> None:
+    with pytest.raises(InvalidOptionError, match="preview_seconds"):
+        RenderOptions(preview_seconds=preview_seconds)
+
+
+def test_render_options_accepts_boundary_values() -> None:
+    opts = RenderOptions(
+        stock=FilmStock.TRIX,
+        fps=24,
+        grain=0.0,
+        border=False,
+        audio=AudioMode.SILENT,
+        aspect=AspectMode.PILLARBOX,
+        width=640,
+        height=480,
+        crf=0,
+        preview_start=0.0,
+        preview_seconds=5.0,
+        overwrite=True,
+    )
+    assert opts.grain == 0.0
+    assert opts.preview_seconds == 5.0
+
+    max_grain = RenderOptions(grain=2.0, crf=51)
+    assert max_grain.grain == 2.0
+    assert max_grain.crf == 51
