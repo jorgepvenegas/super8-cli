@@ -13,6 +13,7 @@ from super8.models import (
     STOCK_PRESETS,
     AspectMode,
     AudioMode,
+    FilmDecade,
     FilmStock,
     MediaInfo,
     RenderOptions,
@@ -21,6 +22,7 @@ from super8.models import (
     StockPreset,
     dimensions_for_resolution,
     get_preset,
+    presets_by_decade,
     resolution_for_dimensions,
 )
 from super8.pipeline import RenderResult, render_video
@@ -33,6 +35,7 @@ __all__ = [
     "AudioMode",
     "FFmpegExecutionError",
     "FFmpegNotFoundError",
+    "FilmDecade",
     "FilmStock",
     "InvalidOptionError",
     "MediaInfo",
@@ -48,6 +51,7 @@ __all__ = [
     "build_ffmpeg_command",
     "dimensions_for_resolution",
     "get_preset",
+    "presets_by_decade",
     "render_video",
     "resolution_for_dimensions",
 ]

@@ -15,7 +15,7 @@ from super8.batch import discover_inputs, resolve_targets
 from super8.cli import _build_options, build_parser, main
 from super8.errors import InvalidOptionError
 from super8.ffmpeg import probe_media, run_ffmpeg
-from super8.models import SpliceFlashMode
+from super8.models import STOCK_PRESETS, FilmDecade, FilmStock, SpliceFlashMode
 
 
 @pytest.fixture(scope="module")
@@ -79,8 +79,10 @@ def test_help_and_version_and_list_presets(capsys: pytest.CaptureFixture[str]) -
         "--version",
     ):
         assert flag in help_out
+    assert "--preset PRESET" in help_out
     assert "{480p,720p,1080p}" in help_out
     assert "{none,start,end,both}" in help_out
+    assert "{nitrate," not in help_out
 
     with pytest.raises(SystemExit) as version_exit:
         main(["--version"])
@@ -89,9 +91,99 @@ def test_help_and_version_and_list_presets(capsys: pytest.CaptureFixture[str]) -
 
     assert main(["--list-presets"]) == 0
     presets_out = capsys.readouterr().out
-    assert "kodachrome" in presets_out
-    assert "ektachrome" in presets_out
-    assert "trix" in presets_out
+    lines = presets_out.splitlines()
+
+    decades_seen: list[str] = []
+    stocks_by_decade: dict[str, list[str]] = {}
+    stock_lines: list[str] = []
+    current_decade: str | None = None
+
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        if not line.startswith("  "):
+            current_decade = line.strip()
+            decades_seen.append(current_decade)
+            stocks_by_decade[current_decade] = []
+        else:
+            assert current_decade is not None
+            stocks_by_decade[current_decade].append(line)
+            stock_lines.append(line)
+
+    assert decades_seen == [decade.value for decade in FilmDecade]
+    assert len(stock_lines) == len(FilmStock)
+
+    # All stock lines align the display-name column after dynamic slug padding.
+    paren_columns = {line.index("(") for line in stock_lines}
+    assert len(paren_columns) == 1
+
+    default_lines = [line for line in stock_lines if "[default]" in line]
+    assert len(default_lines) == 1
+    assert default_lines[0].lstrip().startswith(f"{FilmStock.KODACHROME.value} ")
+
+    for stock, preset in STOCK_PRESETS.items():
+        decade_lines = stocks_by_decade[preset.decade.value]
+        matching = [line for line in decade_lines if line.lstrip().startswith(f"{stock.value} ")]
+        assert len(matching) == 1, f"{stock.value} missing from {preset.decade.value} section"
+        assert f"({preset.name})" in matching[0]
+        assert preset.description in matching[0]
+
+
+def test_cli_preset_dry_run_accepts_all_stocks_and_rejects_unknown(
+    sample_clip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for stock in FilmStock:
+        out_file = tmp_path / f"{stock.value}.mp4"
+        exit_code = main(
+            [str(sample_clip), "-o", str(out_file), "--preset", stock.value, "--dry-run"]
+        )
+        captured = capsys.readouterr()
+        assert exit_code == 0, f"--preset {stock.value} failed"
+        assert captured.err == ""
+        tokens = shlex.split(captured.out.strip())
+        assert tokens[0] == "ffmpeg"
+        assert "-filter_complex" in tokens
+        assert tokens[-1] == str(out_file)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main([str(sample_clip), "--preset", "unknown_stock", "--dry-run"])
+    assert exc_info.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+
+
+def test_cli_new_decade_stock_renders_end_to_end(
+    sample_clip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out_file = tmp_path / "nitrate_480p.mp4"
+    exit_code = main(
+        [
+            str(sample_clip),
+            "-o",
+            str(out_file),
+            "--preset",
+            FilmStock.NITRATE.value,
+            "--resolution",
+            "480p",
+            "--preview-seconds",
+            "0.3",
+            "--audio",
+            "silent",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "nitrate" in captured.out
+    assert out_file.is_file()
+
+    info = probe_media(out_file)
+    assert (info.width, info.height) == (640, 480)
+    assert info.video_codec == "h264"
+    assert info.has_audio is False
 
 
 def test_python_module_entrypoint_version() -> None:

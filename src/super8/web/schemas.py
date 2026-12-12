@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from super8.models import (
     AspectMode,
     AudioMode,
+    FilmDecade,
     FilmStock,
     MediaInfo,
     RenderOptions,
@@ -69,6 +70,8 @@ class StockPresetInfo(BaseModel):
     stock: FilmStock
     name: str
     description: str
+    decade: FilmDecade
+    swatch_colors: list[str]
     monochrome: bool
     contrast: float
     brightness: float
@@ -85,6 +88,8 @@ class StockPresetInfo(BaseModel):
             stock=preset.stock,
             name=preset.name,
             description=preset.description,
+            decade=preset.decade,
+            swatch_colors=list(preset.swatch_colors),
             monochrome=preset.monochrome,
             contrast=preset.contrast,
             brightness=preset.brightness,

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from super8.cli import build_parser
 from super8.errors import FFmpegExecutionError
 from super8.ffmpeg import probe_media, run_ffmpeg
-from super8.models import AspectMode, FilmStock
+from super8.models import STOCK_PRESETS, AspectMode, FilmDecade, FilmStock
 from super8.web import create_app
 from super8.web.workspace import WorkspaceManager
 
@@ -117,6 +117,12 @@ def test_root_and_presets_metadata() -> None:
         stocks = [item["stock"] for item in payload["presets"]]
         assert stocks == [stock.value for stock in FilmStock]
         preset_by_stock = {item["stock"]: item for item in payload["presets"]}
+        for stock, preset in STOCK_PRESETS.items():
+            item = preset_by_stock[stock.value]
+            assert item["decade"] == preset.decade.value
+            assert item["swatch_colors"] == list(preset.swatch_colors)
+            assert len(item["swatch_colors"]) == 3
+        assert payload["options"]["decades"] == [decade.value for decade in FilmDecade]
         assert preset_by_stock["kodachrome"]["monochrome"] is False
         assert preset_by_stock["ektachrome"]["monochrome"] is False
         assert preset_by_stock["trix"]["monochrome"] is True
@@ -130,7 +136,7 @@ def test_root_and_presets_metadata() -> None:
         assert payload["defaults"]["resolution"] == "720p"
         assert payload["defaults"]["aspect"] == "crop"
         assert payload["defaults"]["crf"] == 18
-        assert set(payload["options"]["stocks"]) == {"kodachrome", "ektachrome", "trix"}
+        assert payload["options"]["stocks"] == [stock.value for stock in FilmStock]
         assert payload["options"]["resolutions"] == ["480p", "720p", "1080p"]
         assert payload["options"]["wear_range"] == {"min": 0.0, "max": 1.0, "step": 0.05}
         assert payload["options"]["splice_flash_modes"] == ["none", "start", "end", "both"]
@@ -549,7 +555,7 @@ def test_validation_path_traversal_unknown_ids_and_lifespan_cleanup(
 
         # Invalid render settings and preview parameters are rejected with 422.
         for bad_payload in (
-            {"clip_id": clip_id, "stock": "velvia"},
+            {"clip_id": clip_id, "stock": "unknown_stock"},
             {"clip_id": clip_id, "grain": 3.5},
             {"clip_id": clip_id, "wear": -0.1},
             {"clip_id": clip_id, "wear": 1.2},

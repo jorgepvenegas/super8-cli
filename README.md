@@ -30,13 +30,27 @@ uv sync --extra ui
 
 ## Film Stock Presets
 
-Run `uv run super8 --list-presets` to inspect available stocks:
+Run `uv run super8 --list-presets` to inspect all 17 available stocks grouped chronologically by decade (`1920s`–`2010s`):
 
-| Preset | Stock | Character |
-|---|---|---|
-| `kodachrome` *(default)* | Kodachrome 40 | Warm ambers and rich reds, punchy contrast, and warm highlight halation. |
-| `ektachrome` | Ektachrome 100D | Cooler shadows, vivid blues and cyans, cleaner highlights, and finer grain. |
-| `trix` | Tri-X 7266 | High-contrast black-and-white reversal stock with pronounced film grain. |
+| Decade | Preset | Stock | Character |
+|---|---|---|---|
+| 1920s | `nitrate` | Nitrate Sepia | Warm sepia-toned silent-era silver halide with heavy flicker and soft optics. |
+| 1930s | `technicolor` | Technicolor Three-Strip | Lush dye-transfer primaries, rich crimsons, emerald greens, and warm glow. |
+| 1940s | `plusx` | Plus-X 7265 | Classic medium-speed black-and-white with smooth tones and fine grain. |
+| 1950s | `anscochrome` | Anscochrome 50 | Pastel mid-century reversal with dusty rose warmth and soft cyan skies. |
+| 1960s | `trix` | Tri-X 7266 | High-contrast black-and-white reversal stock with pronounced film grain. |
+| 1960s | `fujichrome` | Fujichrome R25 | Single-8 daylight reversal with crisp emerald greens and fine grain. |
+| 1960s | `doublex` | Double-X 5222 | Cinema black-and-white negative with moody midtones and gritty grain. |
+| 1970s | `kodachrome` *(default)* | Kodachrome 40 | Warm ambers and rich reds, punchy contrast, and warm highlight halation. |
+| 1970s | `ektachrome160` | Ektachrome 160 | High-speed 1970s tungsten stock with gritty grain and cool teal shadows. |
+| 1970s | `agfachrome` | Agfachrome Moviechrome | European reversal stock with earthy olive greens and warm ochre tones. |
+| 1980s | `eastman5247` | Eastman 5247 | 1980s Hollywood tungsten negative with amber highlights and cyan shadows. |
+| 1990s | `velvia` | Velvia 50 | Ultra-vivid 1990s slide stock with saturated primaries and fine grain. |
+| 1990s | `crossprocess` | Cross-Processed E-6 | Experimental E-6 in C-41 look with acid green highlights and teal shadows. |
+| 2000s | `ektachrome` | Ektachrome 100D | Cooler shadows, vivid blues and cyans, cleaner highlights, and finer grain. |
+| 2000s | `vision3_200t` | Vision3 200T | Versatile tungsten cinema negative with cool shadows and red halation. |
+| 2010s | `vision3_50d` | Vision3 50D | Ultra-fine-grain daylight negative with neutral color and wide latitude. |
+| 2010s | `vision3_500t` | Vision3 500T | High-speed tungsten cinema negative with cool shadows and crimson glow. |
 
 ## Usage Examples
 
@@ -66,6 +80,12 @@ uv run super8 clip.mov -o clip_trix.mp4 \
   --no-border \
   --audio silent \
   --aspect pillarbox
+```
+
+Or render a 1920s sepia silent-era look with `nitrate` (or a modern 2010s tungsten look with `vision3_500t`):
+
+```bash
+uv run super8 clip.mov -o clip_nitrate.mp4 --preset nitrate --wear 0.35
 ```
 
 ### 1080p master with procedural film wear and splice flashes
@@ -131,7 +151,7 @@ Matches `uv run super8 --help`:
 |---|---|---|
 | `inputs` | — | One or more input video files or directories to process. |
 | `-o`, `--output OUTPUT` | alongside input | Output MP4 path (single input) or output directory (batch mode). Defaults to `<stem>_super8.mp4` (or `<stem>_super8_preview.mp4` with `--preview`). |
-| `-p`, `--preset {kodachrome,ektachrome,trix}` | `kodachrome` | Film stock preset. |
+| `-p`, `--preset PRESET` | `kodachrome` | Film stock preset (run `--list-presets` to see all 17 stocks grouped by decade from the 1920s through the 2010s). |
 | `--fps FPS` | `18` | Output frame rate in frames per second (classic Super 8: `18` or `24`). |
 | `--grain GRAIN` | `1.0` | Film grain intensity multiplier from `0.0` to `2.0`. |
 | `--wear WEAR` | `0.0` | Procedural film wear (sparse dust specks and vertical scratches) intensity from `0.0` to `1.0`. |
@@ -161,7 +181,7 @@ uv run super8-ui
 With the studio running at `http://127.0.0.1:8000`, you can:
 
 - Drag and drop a local video clip and inspect its probed resolution, frame rate, duration, and audio metadata
-- Switch film stock presets (`kodachrome`, `ektachrome`, `trix`) and tune `resolution`, `fps`, `grain`, `wear`, `splice-flash`, `aspect`, `border`, `audio`, and `crf`
+- Browse 17 film stock presets spanning the 1920s–2010s with decade filter pills and color swatches, then tune `resolution`, `fps`, `grain`, `wear`, `splice-flash`, `aspect`, `border`, `audio`, and `crf`
 - Scrub any timestamp and compare the styled Super 8 frame against the aspect-matched original using a before/after split slider
 - Render and play a short preview MP4 clip in the browser
 - Copy the equivalent `super8` CLI command or raw `--dry-run` FFmpeg command

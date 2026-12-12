@@ -11,7 +11,6 @@ from super8.batch import discover_inputs, resolve_targets
 from super8.errors import OutputExistsError, Super8Error
 from super8.ffmpeg import find_binary, format_command
 from super8.models import (
-    STOCK_PRESETS,
     AspectMode,
     AudioMode,
     FilmStock,
@@ -19,6 +18,7 @@ from super8.models import (
     Resolution,
     SpliceFlashMode,
     dimensions_for_resolution,
+    presets_by_decade,
 )
 from super8.pipeline import render_video
 
@@ -54,7 +54,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--preset",
         choices=[stock.value for stock in FilmStock],
         default=FilmStock.KODACHROME.value,
-        help="Film stock preset (default: %(default)s).",
+        metavar="PRESET",
+        help=(
+            "Film stock preset (default: %(default)s; "
+            "run --list-presets to see all stocks by decade)."
+        ),
     )
     parser.add_argument(
         "--fps",
@@ -176,10 +180,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _print_presets() -> None:
-    print("Available Super 8 film stock presets:")
-    for stock, preset in STOCK_PRESETS.items():
-        default_tag = " [default]" if stock is FilmStock.KODACHROME else ""
-        print(f"  {stock.value:<10} ({preset.name}){default_tag} - {preset.description}")
+    print("Available Super 8 film stock presets (grouped by decade):")
+    slug_width = max(len(stock.value) for stock in FilmStock)
+    for decade, presets in presets_by_decade().items():
+        print(f"\n{decade.value}")
+        for preset in presets:
+            default_tag = " [default]" if preset.stock is FilmStock.KODACHROME else ""
+            print(
+                f"  {preset.stock.value:<{slug_width}} ({preset.name}){default_tag} "
+                f"- {preset.description}"
+            )
 
 
 def _build_options(args: argparse.Namespace) -> tuple[RenderOptions, bool]:

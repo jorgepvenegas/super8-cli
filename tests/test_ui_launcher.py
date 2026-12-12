@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 import uvicorn
 
-from super8 import __version__
+from super8 import FilmDecade, FilmStock, __version__
 from super8.web import create_app, launcher
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -301,7 +301,9 @@ def test_live_uvicorn_http_smoke(tmp_path: Path) -> None:
             assert presets_resp.status == 200
             presets_payload = json.loads(presets_resp.read().decode("utf-8"))
             preset_stocks = {item["stock"] for item in presets_payload["presets"]}
-            assert preset_stocks == {"kodachrome", "ektachrome", "trix"}
+            assert preset_stocks == {stock.value for stock in FilmStock}
+            assert all(item["decade"] for item in presets_payload["presets"])
+            assert presets_payload["options"]["decades"] == [d.value for d in FilmDecade]
     finally:
         server.should_exit = True
         thread.join(timeout=5.0)
