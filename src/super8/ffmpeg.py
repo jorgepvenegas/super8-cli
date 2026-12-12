@@ -76,6 +76,28 @@ def _parse_duration(
     return 0.0
 
 
+def _extract_rotation_degrees(video_stream: Mapping[str, object]) -> int:
+    """Return stream rotation in degrees (0, 90, 180, 270) from side data or tags."""
+    side_data_list = video_stream.get("side_data_list")
+    if isinstance(side_data_list, list):
+        for item in side_data_list:
+            if not isinstance(item, dict):
+                continue
+            rotation = item.get("rotation")
+            if isinstance(rotation, (int, float)) and not isinstance(rotation, bool):
+                return round(rotation) % 360
+
+    tags = video_stream.get("tags")
+    if isinstance(tags, dict):
+        rotate_tag = tags.get("rotate")
+        if isinstance(rotate_tag, str):
+            try:
+                return round(float(rotate_tag.strip())) % 360
+            except ValueError:
+                pass
+    return 0
+
+
 def _select_video_stream(streams: list[dict[str, object]]) -> dict[str, object] | None:
     video_streams = [stream for stream in streams if stream.get("codec_type") == "video"]
     if not video_streams:
@@ -113,6 +135,10 @@ def _parse_probe_payload(payload: str, source: Path | str) -> MediaInfo:
     height = _parse_positive_int(video_stream.get("height"))
     if width is None or height is None:
         raise MediaProbeError(f"Video stream in {source} is missing valid dimensions.")
+
+    # FFmpeg auto-rotates decoded frames before filter_complex; expose display dimensions.
+    if _extract_rotation_degrees(video_stream) in (90, 270):
+        width, height = height, width
 
     # Some variable-frame-rate or synthetic streams report avg_frame_rate as "0/0".
     fps = _parse_frame_rate(video_stream.get("avg_frame_rate"))

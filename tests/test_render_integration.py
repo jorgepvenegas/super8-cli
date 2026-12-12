@@ -272,3 +272,46 @@ def test_render_dry_run_and_overwrite_guard_real_media(
     )
     info = probe_media(output)
     assert info.video_codec == "h264"
+
+
+def test_render_aspect_original_preserves_16_9_and_vertical_9_16(
+    sample_color_audio_clip: Path, tmp_path: Path
+) -> None:
+    wide_out = tmp_path / "wide_original.mp4"
+    render_video(
+        sample_color_audio_clip,
+        wide_out,
+        RenderOptions(aspect=AspectMode.ORIGINAL, preview_seconds=0.4),
+    )
+    wide_info = probe_media(wide_out)
+    assert (wide_info.width, wide_info.height) == (1280, 720)
+    assert wide_info.fps == pytest.approx(18.0, abs=0.2)
+
+    vertical_in = tmp_path / "vertical_in.mp4"
+    run_ffmpeg(
+        [
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "smptebars=duration=0.5:size=1080x1920:rate=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(vertical_in),
+        ]
+    )
+    vertical_out = tmp_path / "vertical_original.mp4"
+    render_video(
+        vertical_in,
+        vertical_out,
+        RenderOptions(aspect=AspectMode.ORIGINAL, audio=AudioMode.SILENT),
+    )
+    vertical_info = probe_media(vertical_out)
+    assert (vertical_info.width, vertical_info.height) == (720, 1280)

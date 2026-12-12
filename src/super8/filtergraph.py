@@ -18,9 +18,30 @@ _VIDEO_OUT_LABEL = "[vout]"
 _AUDIO_OUT_LABEL = "[aout]"
 
 
-def _build_framing_filters(options: RenderOptions, preset: StockPreset) -> list[str]:
-    width = options.width
-    height = options.height
+def _round_even(value: float) -> int:
+    return max(2, round(value / 2.0) * 2)
+
+
+def resolve_output_dimensions(
+    options: RenderOptions, media_info: MediaInfo | None
+) -> tuple[int, int]:
+    """Resolve output (width, height), capping short edge at options.height for original aspect."""
+    if options.aspect is not AspectMode.ORIGINAL or media_info is None:
+        return options.width, options.height
+
+    src_w = media_info.width
+    src_h = media_info.height
+    short_edge = min(src_w, src_h)
+    max_short = options.height
+    if short_edge > max_short:
+        scale = max_short / short_edge
+        return _round_even(src_w * scale), _round_even(src_h * scale)
+    return _round_even(src_w), _round_even(src_h)
+
+
+def _build_framing_filters(
+    options: RenderOptions, preset: StockPreset, width: int, height: int
+) -> list[str]:
     weave_amp = max(0.0, preset.weave_amplitude)
     weave_margin = math.ceil(weave_amp) if weave_amp > 0.0 else 0
     overscale_w = width + 2 * weave_margin
@@ -32,10 +53,15 @@ def _build_framing_filters(options: RenderOptions, preset: StockPreset) -> list[
             f"crop={overscale_w}:{overscale_h}",
             "setsar=1",
         ]
-    else:
+    elif options.aspect is AspectMode.PILLARBOX:
         filters = [
             f"scale={overscale_w}:{overscale_h}:force_original_aspect_ratio=decrease",
             f"pad={overscale_w}:{overscale_h}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+        ]
+    else:
+        filters = [
+            f"scale={overscale_w}:{overscale_h}",
             "setsar=1",
         ]
 
@@ -164,12 +190,19 @@ def _build_vintage_audio_chains() -> list[str]:
     ]
 
 
-def build_filter_complex(options: RenderOptions, preset: StockPreset, has_audio: bool) -> str:
+def build_filter_complex(
+    options: RenderOptions,
+    preset: StockPreset,
+    has_audio: bool,
+    *,
+    media_info: MediaInfo | None = None,
+) -> str:
     """Build the deterministic FFmpeg -filter_complex graph for Super 8 emulation."""
     chains: list[str] = []
+    target_w, target_h = resolve_output_dimensions(options, media_info)
 
     pre_halation = [
-        *_build_framing_filters(options, preset),
+        *_build_framing_filters(options, preset, target_w, target_h),
         "unsharp=5:5:-0.35:5:5:-0.20",
         "format=gbrp",
         _build_rgb_grade_filter(preset),
@@ -209,9 +242,7 @@ def build_filter_complex(options: RenderOptions, preset: StockPreset, has_audio:
         chains.append(f"[0:v]{','.join([*pre_halation, *post_halation])}{video_end_label}")
 
     if options.border:
-        chains.append(
-            _build_border_mask_chain(options.width, options.height, monochrome=preset.monochrome)
-        )
+        chains.append(_build_border_mask_chain(target_w, target_h, monochrome=preset.monochrome))
         chains.append(
             f"[vgraded][mask]overlay=0:0:shortest=0:repeatlast=1:eof_action=repeat,"
             f"format=yuv420p{_VIDEO_OUT_LABEL}"
@@ -231,7 +262,9 @@ def build_ffmpeg_command(
 ) -> list[str]:
     """Build the complete FFmpeg argv command for rendering a Super 8 MP4."""
     preset = get_preset(options.stock)
-    filter_complex = build_filter_complex(options, preset, has_audio=media_info.has_audio)
+    filter_complex = build_filter_complex(
+        options, preset, has_audio=media_info.has_audio, media_info=media_info
+    )
 
     command: list[str] = [
         "ffmpeg",

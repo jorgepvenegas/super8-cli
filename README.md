@@ -58,6 +58,14 @@ uv run super8 clip.mov -o clip_trix.mp4 \
   --aspect pillarbox
 ```
 
+### Keep original aspect ratio
+
+Preserve the source aspect ratio (16:9, 9:16 vertical, etc.) while keeping Super 8 720p grain, halation, and weave scale:
+
+```bash
+uv run super8 clip.mp4 --aspect original
+```
+
 ### Fast preview before full render
 
 Render a 5-second preview (`vacation_super8_preview.mp4` by default):
@@ -107,7 +115,7 @@ Matches `uv run super8 --help`:
 | `--grain GRAIN` | `1.0` | Film grain intensity multiplier from `0.0` to `2.0`. |
 | `--border` / `--no-border` | `--border` | Include or disable the rounded Super 8 film gate and left sprocket border. |
 | `--audio {vintage,silent,keep}` | `vintage` | Audio treatment: `vintage` (mono band-limited + subtle tape hiss), `silent` (strip audio), or `keep` (AAC re-encode). Silent input videos are handled gracefully. |
-| `--aspect {crop,pillarbox}` | `crop` | Fit non-4:3 footage into 4:3 framing by center-cropping or pillarboxing. |
+| `--aspect {crop,pillarbox,original}` | `crop` | Aspect ratio handling: `crop` (4:3 center crop), `pillarbox` (4:3 with black bars), or `original` (preserve source aspect ratio with short edge capped at 720p for authentic Super 8 grain/halation scale). |
 | `--crf CRF` | `18` | H.264 Constant Rate Factor (`0`–`51`; lower is higher quality). |
 | `--preview` | off | Render a short 5-second preview clip with `_super8_preview.mp4` default naming. |
 | `--preview-seconds SECONDS` | — | Custom preview duration in seconds (implies `--preview`). |

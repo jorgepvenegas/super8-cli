@@ -28,10 +28,11 @@ class AudioMode(StrEnum):
 
 
 class AspectMode(StrEnum):
-    """How non-4:3 input frames are fit into the 4:3 Super 8 frame."""
+    """How input frames are sized/framed for Super 8 output."""
 
     CROP = "crop"
     PILLARBOX = "pillarbox"
+    ORIGINAL = "original"
 
 
 @dataclass(frozen=True, slots=True)

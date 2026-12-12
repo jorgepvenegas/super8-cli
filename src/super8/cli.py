@@ -78,7 +78,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--aspect",
         choices=[mode.value for mode in AspectMode],
         default=AspectMode.CROP.value,
-        help="How to fit non-4:3 footage into 4:3 Super 8 framing (default: %(default)s).",
+        help=(
+            "Output aspect ratio handling: crop (4:3 center crop), pillarbox (4:3 with bars), "
+            "or original (preserve source aspect ratio at Super 8 720p scale; "
+            "default: %(default)s)."
+        ),
     )
     parser.add_argument(
         "--crf",

@@ -413,3 +413,27 @@ def test_batch_helpers_deduplicate_and_guard_in_place_overwrite(tmp_path: Path) 
 
     with pytest.raises(InvalidOptionError, match="same as input"):
         resolve_targets([clip], clip, is_batch=False, preview=False)
+
+
+def test_cli_aspect_original_preserves_source_aspect_ratio(
+    sample_clip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out_file = tmp_path / "original_16_9.mp4"
+    exit_code = main(
+        [
+            str(sample_clip),
+            "-o",
+            str(out_file),
+            "--aspect",
+            "original",
+            "--preview-seconds",
+            "0.4",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+
+    info = probe_media(out_file)
+    assert (info.width, info.height) == (640, 360)
+    assert info.fps == pytest.approx(18.0, abs=0.2)

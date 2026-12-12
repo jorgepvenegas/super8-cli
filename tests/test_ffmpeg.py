@@ -228,3 +228,34 @@ def test_probe_media_real_synthetic_clips_with_and_without_audio(tmp_path: Path)
     assert info_silent.duration == pytest.approx(0.5, abs=0.15)
     assert info_silent.has_audio is False
     assert info_silent.audio_codec is None
+
+
+@pytest.mark.parametrize(
+    "rotation_payload",
+    [
+        {"side_data_list": [{"side_data_type": "Display Matrix", "rotation": -90}]},
+        {"tags": {"rotate": "90"}},
+    ],
+)
+def test_parse_probe_payload_swaps_dimensions_for_rotated_video(
+    rotation_payload: dict[str, object],
+) -> None:
+    payload = json.dumps(
+        {
+            "streams": [
+                {
+                    "codec_type": "video",
+                    "codec_name": "h264",
+                    "width": 1920,
+                    "height": 1080,
+                    "avg_frame_rate": "30/1",
+                    **rotation_payload,
+                }
+            ],
+            "format": {"duration": "3.0"},
+        }
+    )
+
+    info = _parse_probe_payload(payload, "vertical.mov")
+    assert info.width == 1080
+    assert info.height == 1920

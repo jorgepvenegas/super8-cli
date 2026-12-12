@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 from super8.errors import OutputExistsError
-from super8.filtergraph import build_ffmpeg_command, build_filter_complex
+from super8.filtergraph import (
+    build_ffmpeg_command,
+    build_filter_complex,
+    resolve_output_dimensions,
+)
 from super8.models import (
     AspectMode,
     AudioMode,
@@ -324,3 +328,38 @@ def test_render_video_executes_ffmpeg_and_creates_output_parent_dir(
     assert result.dry_run is False
     assert len(captured) == 1
     assert tuple(captured[0]) == result.command
+
+
+@pytest.mark.parametrize(
+    ("src_size", "expected_size"),
+    [
+        ((3840, 2160), (1280, 720)),
+        ((1920, 1080), (1280, 720)),
+        ((1080, 1920), (720, 1280)),
+        ((1440, 1080), (960, 720)),
+        ((1080, 1080), (720, 720)),
+        ((640, 360), (640, 360)),
+    ],
+)
+def test_aspect_original_preserves_aspect_ratio_capped_at_720p_short_edge(
+    src_size: tuple[int, int], expected_size: tuple[int, int]
+) -> None:
+    media = MediaInfo(
+        width=src_size[0],
+        height=src_size[1],
+        fps=30.0,
+        duration=5.0,
+        has_audio=False,
+        video_codec="h264",
+    )
+    options = RenderOptions(aspect=AspectMode.ORIGINAL, border=True)
+
+    assert resolve_output_dimensions(options, media) == expected_size
+
+    cmd = build_ffmpeg_command("in.mp4", "out.mp4", options, media)
+    fc = _extract_filter_complex(cmd)
+    expected_w, expected_h = expected_size
+    assert "force_original_aspect_ratio" not in fc
+    assert "pad=" not in fc
+    assert f"crop={expected_w}:{expected_h}:x=" in fc
+    assert f"color=c=black:s={expected_w}x{expected_h}:d=1:r=1" in fc
