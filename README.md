@@ -11,12 +11,22 @@ Convert digital video files or folders into authentic Super 8 film-style MP4 vid
 
 ## Setup
 
+The core `super8` CLI has zero third-party Python dependencies:
+
 ```bash
 uv sync
 uv run super8 --version
 ```
 
 You can invoke the CLI either via `uv run super8` or `uv run python -m super8`.
+
+To include the optional local web studio (`super8-ui`), install the `ui` extra:
+
+```bash
+uv sync --extra ui
+```
+
+(Or `pip install 'super8[ui]'` when installing from a package environment.)
 
 ## Film Stock Presets
 
@@ -125,9 +135,43 @@ Matches `uv run super8 --help`:
 | `--list-presets` | — | List available film stock presets and exit. |
 | `--version` | — | Print the `super8` version and exit. |
 
-## Development
+## Local Web UI (`super8-ui`)
+
+Launch an interactive local browser studio powered by the same FFmpeg filtergraph engine—bound strictly to `127.0.0.1` by default with no external services or frontend build step:
 
 ```bash
+uv sync --extra ui
+uv run super8-ui
+```
+
+With the studio running at `http://127.0.0.1:8000`, you can:
+
+- Drag and drop a local video clip and inspect its probed resolution, frame rate, duration, and audio metadata
+- Switch film stock presets (`kodachrome`, `ektachrome`, `trix`) and tune `fps`, `grain`, `aspect`, `border`, `audio`, and `crf`
+- Scrub any timestamp and compare the styled Super 8 frame against the aspect-matched original using a before/after split slider
+- Render and play a short preview MP4 clip in the browser
+- Copy the equivalent `super8` CLI command or raw `--dry-run` FFmpeg command
+- Render and download the full Super 8 MP4 output
+
+If you run `super8-ui` without installing the `[ui]` extra (`fastapi`, `uvicorn`, `python-multipart`), it exits with an actionable install hint while keeping the core `super8` CLI strictly zero-dependency.
+
+### Launcher Options
+
+Matches `uv run super8-ui --help`:
+
+| Option | Default | Description |
+|---|---|---|
+| `--host HOST` | `127.0.0.1` | Host interface to bind the local server to. Non-loopback hosts emit a warning because Super 8 Studio is unauthenticated and intended for local-only use. |
+| `--port PORT` | `8000` | TCP port to listen on (`1`–`65535`). |
+| `--no-open` | off | Do not automatically open the studio URL in your default web browser. |
+| `--version` | — | Print the `super8-ui` version and exit. |
+
+## Development
+
+Install the dev dependencies together with the optional `ui` extra so the full test suite (CLI, web API, web UI, and launcher) can run:
+
+```bash
+uv sync --extra ui
 uv run ruff format --check .
 uv run ruff check .
 uv run mypy src tests
