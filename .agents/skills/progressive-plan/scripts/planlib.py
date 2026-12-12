@@ -2016,3 +2016,206 @@ def render_report(plan_dir: Path) -> str:
         for warning in status["warnings"]:
             lines.append(f"- warning: {warning}")
     return "\n".join(lines)
+
+
+def _goal_flow_block(master: str) -> str | None:
+    match = re.search(
+        r"```mermaid\s*\n(.*?)```", section(master, "Goal flow"), re.DOTALL
+    )
+    if not match:
+        return None
+    diagram = match.group(1).strip()
+    return f"```mermaid\n{diagram}\n```" if diagram else None
+
+
+def _baseline_evidence(master: str) -> str | None:
+    for line in section(master, "Current state").splitlines():
+        if not re.match(r"^\|\s*Baseline\s*\|", line, re.IGNORECASE):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[1] and not is_pending(cells[1]):
+            return cells[1]
+    return None
+
+
+def _pr_base(repo: Path) -> str | None:
+    candidates: list[str] = []
+    origin_head = git(repo, "symbolic-ref", "refs/remotes/origin/HEAD")
+    if origin_head:
+        candidates.append(origin_head)
+    candidates.extend(
+        [
+            "refs/remotes/origin/main",
+            "refs/remotes/origin/master",
+            "refs/heads/main",
+            "refs/heads/master",
+        ]
+    )
+    for ref in candidates:
+        if not git_ok(repo, "rev-parse", "--verify", ref):
+            continue
+        merge_base = git(repo, "merge-base", "HEAD", ref)
+        if merge_base:
+            return merge_base
+    return None
+
+
+def _diff_sketch(plan_dir: Path, base: str | None = None) -> str | None:
+    repo = git_root(plan_dir)
+    if repo is None:
+        return None
+    base_commit = (
+        git(repo, "rev-parse", "--verify", f"{base}^{{commit}}")
+        if base
+        else _pr_base(repo)
+    )
+    if not base_commit:
+        return None
+    head = git(repo, "rev-parse", "HEAD")
+    if not head or head == base_commit:
+        return None
+    numstat = git(repo, "diff", "--numstat", "--no-renames", base_commit, "HEAD")
+    if not numstat:
+        return None
+    try:
+        plan_rel = plan_dir.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        plan_rel = None
+
+    groups: dict[str, list[tuple[str, int | None, int | None]]] = {}
+    changed = 0
+    added_total = 0
+    deleted_total = 0
+    for line in numstat.splitlines():
+        cells = line.split("\t")
+        if len(cells) != 3:
+            continue
+        added_text, deleted_text, path = cells
+        if plan_rel and (path == plan_rel or path.startswith(plan_rel + "/")):
+            continue
+        if added_text == "-" or deleted_text == "-":
+            added = deleted = None
+        else:
+            added = int(added_text)
+            deleted = int(deleted_text)
+            added_total += added
+            deleted_total += deleted
+        directory, _, name = path.rpartition("/")
+        groups.setdefault(directory, []).append((name, added, deleted))
+        changed += 1
+    if not changed:
+        return None
+
+    noun = "file" if changed == 1 else "files"
+    lines = [f"{changed} {noun} changed, +{added_total} -{deleted_total}"]
+    for directory in sorted(groups):
+        lines.append("")
+        lines.append(f"{directory or '.'}/")
+        entries = sorted(groups[directory], key=lambda entry: entry[0])
+        width = max(len(name) for name, _, _ in entries)
+        for name, added, deleted in entries:
+            stats = "binary" if added is None or deleted is None else f"+{added} -{deleted}"
+            lines.append(f"  {name.ljust(width)}  {stats}")
+    return "```text\n" + "\n".join(lines) + "\n```"
+
+
+def render_pr_body(
+    plan_dir: Path,
+    *,
+    door: str,
+    blast_radius: str,
+    danger_note: str | None = None,
+    base: str | None = None,
+) -> str:
+    """Render the final PR body in the Summary / Evidence / Merge Danger shape."""
+    plan_dir = Path(plan_dir)
+    status = build_status(plan_dir)
+    if "error" in status:
+        return f"error: {status['error']}"
+    master = read_text(plan_dir / "master.md")
+    lines: list[str] = ["## Summary", ""]
+
+    source = field(master, "Source")
+    if source and not is_pending(source):
+        lines.append(f"_Source: {source}_")
+        lines.append("")
+    objective = section(master, "Objective").strip()
+    lines.append(objective or "_missing objective_")
+    lines.append("")
+
+    flow = _goal_flow_block(master)
+    if flow:
+        lines.append(flow)
+        lines.append("")
+
+    rows = status["phases"]
+    if rows:
+        noun = "phase" if len(rows) == 1 else "phases"
+        delivered = ", ".join(
+            f"{row['id']} {row['name']} — {row['outcome']} ({row['status']})"
+            for row in rows
+        )
+        lines.append(f"Delivered in {len(rows)} {noun}: {delivered}.")
+        lines.append("")
+
+    sketch = _diff_sketch(plan_dir, base)
+    if sketch:
+        lines.append(sketch)
+        lines.append("")
+
+    decisions = decision_rows(master)
+    if decisions:
+        lines.append("### Decisions")
+        lines.append("")
+        for decision in decisions:
+            lines.append(
+                f"- **{decision['id']}** — {decision['decision']} "
+                f"_({decision['reason']})_"
+            )
+        lines.append("")
+
+    lines.append("## Evidence")
+    lines.append("")
+    before = _baseline_evidence(master) or "_not recorded_"
+    after: str | None = None
+    coverage: dict[str, dict[str, Any]] = {}
+    done_rows = [row for row in rows if row["status"] == "done"]
+    if done_rows:
+        final_row = max(done_rows, key=lambda row: identifier_number(row["id"]))
+        final_file = phase_plan_path(plan_dir, final_row)
+        if final_file.exists():
+            final_plan = read_text(final_file)
+            after = closeout_proof(final_plan) or closeout_value(
+                final_plan, "Verification run"
+            )
+            coverage = {
+                row["criterion"]: row for row in closeout_rows(final_plan)
+            }
+    lines.append(f"- **Before:** {before}")
+    lines.append(f"  **After:** {after if after and not is_pending(after) else '_not recorded_'}")
+    lines.append("")
+    dod_items = definition_items(master)
+    if coverage and dod_items:
+        lines.append("| Definition of done | Verdict | Evidence |")
+        lines.append("|---|---|---|")
+        for item in dod_items:
+            row = coverage.get(item["id"])
+            if row is None:
+                lines.append(f"| {item['id']} | not covered | - |")
+            else:
+                lines.append(
+                    f"| {item['id']} | {row['verdict'] or 'missing'} | "
+                    f"{row['evidence'] or '-'} |"
+                )
+        lines.append("")
+
+    lines.append("## Merge Danger")
+    lines.append("")
+    lines.append(f"**Door:** {door}")
+    lines.append("")
+    lines.append(f"**Blast Radius:** {blast_radius}")
+    if danger_note and danger_note.strip():
+        lines.append("")
+        lines.append(danger_note.strip())
+    lines.append("")
+    return "\n".join(lines).rstrip() + "\n"

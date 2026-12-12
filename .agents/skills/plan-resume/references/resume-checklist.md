@@ -46,4 +46,4 @@ Use this with `scripts/resume_status.py`. Tick every item before the first edit.
 - [ ] If the phase is done, the next phase plan is written, committed with a `plan:` subject, pushed when a draft PR is open, and the session stops at the approval gate; in `yolo` mode, it auto-approves and continues.
 - [ ] If the phase is blocked, the blocker, owner, and unblocking condition are written in the phase plan and master.
 - [ ] If the master is complete, the plan-file decision is recorded: files removed from the PR, archived under `<plans-root>/archive/<slug>/`, or kept in place. In `yolo` mode, archive them without asking.
-- [ ] If the master is complete, the PR title uses a conventional-commit prefix and the body covers the issue, what was done, the decisions, and verification.
+- [ ] If the master is complete, the PR title uses a conventional-commit prefix and the body follows `progressive-plan/references/pr-body.md`: Summary, Evidence, Merge Danger.

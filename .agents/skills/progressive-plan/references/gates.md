@@ -29,7 +29,7 @@ A master with `- Mode: yolo` and `- Mode authorized by: <user>, <date>` replaces
 - Write each phase plan and run `check` as usual. Auto-approve it with `approve <plan-dir> P<n> --by "<user>" --yolo`; the phase plan records `Approved by: <user> (yolo)`.
 - Open the draft PR before implementation. The yolo authorization includes that draft PR. If `gh`, authentication, or a remote is missing, stop before implementation.
 - Keep the delegation, scope, closeout, commit, discovery, and push rules unchanged.
-- The plan ends with a draft PR, archived or removed plan files, and a report. It never merges, deploys, releases, or marks the PR ready.
+- The plan ends with a draft PR whose body is the `pr-body` summary with evidence and merge danger, archived or removed plan files, and a report. It never merges, deploys, releases, or marks the PR ready.
 - Stop and report at the conditions listed in the `progressive-plan` Yolo mode section: a blocked or `needs_replan` phase, a contract or scope change, a product decision, standards that cannot pass honestly, a repeated worker failure, missing credentials, or an exhausted budget.
 
 ## Delegation and scope fence
@@ -103,8 +103,8 @@ Run this gate after the final phase is `done`, the definition-of-done sweep pass
 - Before an approval request, commit the plan with a `plan:` subject. If a draft PR is open, push it first.
 - Record the PR URL in the master resume brief as `- PR: <url>`.
 - At the end, offer a draft PR if none exists; do not push or open it without explicit approval.
-- Write the initial PR body from `report <plan-dir>`, not from conversation. Include the objective, definition-of-done verdicts, phase table, verification commands, risks, and plan directory.
-- After the whole plan is implemented, update the PR title and body. The title uses a conventional-commit prefix (`feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, or `chore:`) chosen from the delivered outcome. The body covers the issue, what was done, the decisions, and verification. Apply it with `gh pr edit <number> --title "<conventional title>" --body-file <temp-file>`.
+- The initial review draft PR body comes from `report <plan-dir>`, not from conversation. It carries the objective, definition-of-done verdicts, phase table, verification commands, risks, and plan directory.
+- After the whole plan is implemented, write the final body with `pr-body <plan-dir> --door <one-way|two-way> --blast-radius <word>`, or by hand in the shape of `references/pr-body.md`: Summary (diagram or diff sketch), Evidence (before and after), Merge Danger (door and blast radius). The title uses a conventional-commit prefix (`feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, or `chore:`) chosen from the delivered outcome. Apply both with `gh pr edit <number> --title "<conventional title>" --body-file <temp-file>`. Keep the body brief; do not paste the plan tables.
 - Leave the PR as a draft unless the user asks to mark it ready.
 
 ## Completed-plan file gate
@@ -114,6 +114,6 @@ After the final phase is `done` and every definition-of-done item is met, ask wh
 - **Remove:** condense with `--plans drop`. The condensed history omits the plan directory, so do not add a separate `git rm` commit. If condensing is skipped (`History: keep`), run `git rm -r <plan-dir>` and commit `plan: remove completed plan files`. The PR body must not point at the removed directory.
 - **Keep:** condense with `--plans keep`, then ask whether to leave the files at `<plan-dir>` or archive them under `<plans-root>/archive/<slug>/`. Recommend archive so a new master plan can use the same slug. Run `archive <plan-dir>`, commit `plan: archive <slug>`, and push when a draft PR is open.
 - If the user keeps the files in place, say that the slug stays occupied.
-- After the decision, update the PR title to a conventional-commit title and rewrite the body with the issue, what was done, the decisions, and verification.
+- After the decision, update the PR title to a conventional-commit title and apply the final `pr-body` draft: Summary, Evidence, Merge Danger.
 - Record the decision in the final report.
 - In yolo mode, do not ask: condense with `--plans keep`, archive the plan files, update the PR title and body, and leave the PR as a draft. Condense with `--plans drop` instead only when the user asked for a product-only PR.

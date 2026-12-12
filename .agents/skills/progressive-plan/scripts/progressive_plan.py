@@ -16,6 +16,7 @@ Commands:
     scope <plan-dir> <phase> [--base REF] [--strict] [--json]
     digest <plan-dir> [--stdout]
     report <plan-dir> [--json]
+    pr-body <plan-dir> --door one-way|two-way --blast-radius WORD [--danger-note TEXT] [--base REF]
     archive <plan-dir> [--dest ARCHIVE_ROOT]
     condense <plan-dir> [--base REF] [--branch NAME] [--plans keep|drop]
         [--keep HASH]... [--tag NAME] [--dry-run] [--force] [--json]
@@ -75,6 +76,7 @@ from planlib import (
     read_text,
     require_master_version,
     render_digest,
+    render_pr_body,
     render_report,
     render_status_text,
     section,
@@ -1458,6 +1460,22 @@ def cmd_report(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def cmd_pr_body(args: argparse.Namespace) -> None:
+    if len(args.blast_radius.split()) != 1:
+        fail("--blast-radius must be one word")
+    text = render_pr_body(
+        Path(args.plan_dir),
+        door=args.door,
+        blast_radius=args.blast_radius,
+        danger_note=args.danger_note,
+        base=args.base,
+    )
+    if text.startswith("error: "):
+        print(text, file=sys.stderr)
+        raise SystemExit(1)
+    print(text, end="")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1575,10 +1593,39 @@ def main() -> None:
     )
     digest.set_defaults(func=cmd_digest)
 
-    report = sub.add_parser("report", help="print a plan or PR report")
+    report = sub.add_parser("report", help="print the full plan report for review")
     report.add_argument("plan_dir")
     report.add_argument("--json", action="store_true")
     report.set_defaults(func=cmd_report)
+
+    pr_body = sub.add_parser(
+        "pr-body",
+        help="print the final PR body in Summary / Evidence / Merge Danger shape",
+    )
+    pr_body.add_argument("plan_dir")
+    pr_body.add_argument(
+        "--door",
+        required=True,
+        choices=("one-way", "two-way"),
+        help="can the change be walked back after merge?",
+    )
+    pr_body.add_argument(
+        "--blast-radius",
+        required=True,
+        metavar="WORD",
+        help="one word describing the scope of a broken merge",
+    )
+    pr_body.add_argument(
+        "--danger-note",
+        default=None,
+        help="optional merge ramifications to add after the blast radius",
+    )
+    pr_body.add_argument(
+        "--base",
+        default=None,
+        help="diff base (default: merge-base with the default branch)",
+    )
+    pr_body.set_defaults(func=cmd_pr_body)
 
     archive = sub.add_parser(
         "archive", help="move a completed plan into the archive directory"

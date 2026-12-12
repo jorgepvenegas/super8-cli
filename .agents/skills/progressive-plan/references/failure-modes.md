@@ -39,7 +39,7 @@
 - **Stale review plan** — asking for approval before committing the plan and pushing it to the open draft PR, so the reviewer sees an older version.
 - **Unpushed review PR** — leaving plan, phase, or closeout commits local while the draft PR is open.
 - **Bookkeeping history** — one plan, approval, in-progress, note, and closeout commit per phase, so a ten-phase PR has around a hundred commits. Condense to one commit per phase before review; keep only deliberate mechanical commits separate.
-- **Stale PR description** — leaving the plan-review title and body after the whole plan is implemented. Update the title to a conventional-commit title and the body with the issue, what was done, the decisions, and verification.
+- **Stale PR description** — leaving the plan-review title and body after the whole plan is implemented. Update the title to a conventional-commit title and replace the body with the `pr-body` draft: Summary, Evidence, Merge Danger.
 - **Plan leftovers** — a completed master stays at the active plan path, so the next plan cannot use the slug. Archive it or remove it from the PR.
 
 ## Code quality

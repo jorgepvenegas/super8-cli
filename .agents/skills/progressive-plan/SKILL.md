@@ -53,7 +53,8 @@ Run these from the repository root. Each command is `python3 <skill-dir>/scripts
 | `discoveries <plan-dir> P2` | List ledger rows that affect the phase. |
 | `scope <plan-dir> P2 [--base REF]` | Compare changed files with the phase plan's `Files:` lists. |
 | `digest <plan-dir> [--stdout]` | Write `progress.md`, the one-page human view: status, phase results, next action, proof, decisions, and links. `--stdout` prints it instead. |
-| `report <plan-dir>` | Print a plan or PR report with the issue, objective, what was done, decisions, verification, and validation. |
+| `report <plan-dir>` | Print the full plan report: issue, objective, what was done, decisions, verification, and validation. Use it for the review draft PR. |
+| `pr-body <plan-dir> --door one-way\|two-way --blast-radius <word>` | Print the final PR body: summary diagram, diff sketch, before/after evidence, decisions, and merge danger. Add `--danger-note` for ramifications. |
 | `archive <plan-dir> [--dest <root>]` | Move a completed plan to `<plans-root>/archive/<slug>` and update its recorded path. |
 | `condense <plan-dir> [--plans keep\|drop]` | Rebuild the branch as one commit per phase, preserving the product tree. Add `--keep <hash>` for a mechanical commit to keep separate. |
 | `check <plan-dir> [--strict]` | Validate structure, content, coverage, standards, and commits. |
@@ -178,7 +179,7 @@ A draft PR is how a reviewer who cannot read local markdown can still read the p
    gh pr create --draft --base <default-branch> --head plan/<slug> \
      --title "<plan title>" --body-file <temp-file>
    ```
-   Use `plan: P<n> <name>` when the reviewed plan is a phase plan. Write the body from `progressive_plan.py report <plan-dir>`.
+   Use `plan: P<n> <name>` when the reviewed plan is a phase plan. Write the review body from `progressive_plan.py report <plan-dir>`; the final body uses `pr-body` (see End of plan).
 4. Record `- PR: <url>` in the master resume brief, commit it with `plan: record draft PR`, and push.
 5. If the user declines, record `- PR: declined (<date>)` in the master resume brief, commit it with `plan: record PR decision`, and continue without pushing.
 6. If `gh` is missing, unauthenticated, or there is no remote, report the limitation and continue. Do not fail the plan.
@@ -206,8 +207,15 @@ After the final phase is `done`, every definition-of-done item is met, any `reco
    git remote -v
    gh auth status
    ```
-2. Generate the report with `progressive_plan.py report <plan-dir>`.
-3. If no draft PR exists, offer one: "The plan is complete on `plan/<slug>`. Create a draft PR to `<default-branch>`?" Only after explicit approval, push and create it with the report as the body.
+2. Generate the full report and the final PR body while the plan files are still present:
+   ```bash
+   python3 <skill-dir>/scripts/progressive_plan.py report <plan-dir> > <report-file>
+   python3 <skill-dir>/scripts/progressive_plan.py pr-body <plan-dir> \
+     --door <one-way|two-way> --blast-radius <one-word> \
+     --danger-note "<optional ramifications>" > <temp-file>
+   ```
+   Keep the report for the final closeout and conversation. Choose the door and blast radius from the delivered change, not from the planning work. `pr-body` fills the summary, goal flow, diff sketch, before/after evidence, and decisions from the plan and git history. The shape and judgment rules are in `references/pr-body.md`.
+3. If no draft PR exists, offer one: "The plan is complete on `plan/<slug>`. Create a draft PR to `<default-branch>`?" Only after explicit approval, push and create it with the `pr-body` draft as the body.
 4. Ask about the plan files: "The master plan is complete. Keep the plan files in the repository, or remove them from the PR?" Do not archive or delete them yet; the condense gate reads them.
 5. Condense the history when the master records `History: per-phase` (the default). Run:
    ```bash
@@ -247,13 +255,9 @@ After the final phase is `done`, every definition-of-done item is met, any `reco
      git push
      ```
      If the user wants to keep them in place, say that the slug stays occupied and a future master plan needs a new slug.
-7. Update the PR title and body now that the whole plan is implemented. Do this after the plan-file decision so the body shows the final paths.
+7. Apply the PR title and the body saved in step 2 now that the whole plan is implemented and the plan-file decision is made.
    - **Title:** conventional-commit format, chosen from the delivered outcome, not from the planning work: `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, or `chore:`. Add a scope only when it helps: `feat(imports): add dry-run preview`.
-   - **Body:** start from `progressive_plan.py report <plan-dir>` and make sure it covers:
-     - **Issue** — the source and the problem: what was wrong or missing, and for whom.
-     - **What was done** — the delivered outcome and the phase summary.
-     - **Decisions** — the cross-phase decisions, chosen defaults, and tradeoffs.
-     - **Verification** — the commands run and their results.
+   - **Body:** the `pr-body` output. Keep its section order: Summary, Evidence, Merge Danger. Correct anything the plan files could not know, and add screenshots or a manual check when the change needs them. Keep it brief; do not paste the plan tables.
    - Apply it:
      ```bash
      gh pr edit <number> --title "feat: <implemented outcome>" --body-file <temp-file>
@@ -261,7 +265,7 @@ After the final phase is `done`, every definition-of-done item is met, any `reco
    - Leave the PR as a draft unless the user asks to mark it ready. If there is no PR, record the title and body in the final report instead.
 8. Record the PR URL and the plan-file decision in the final report.
 
-If the plans were removed, the PR contains only the product changes; keep the generated report in the PR body and the conversation. If `gh` is missing, unauthenticated, or there is no remote, report the limitation and leave the plan files where the user prefers.
+If the plans were removed, the PR contains only the product changes; keep the generated PR body in the PR and the full report in the conversation. If `gh` is missing, unauthenticated, or there is no remote, report the limitation and leave the plan files where the user prefers.
 
 **Plans that predate this rule.** If the master has no `Branch:` field and work already landed on the default branch, do not push the default branch or open a PR from it. Report the state and ask whether to create a retrospective branch. Do not rewrite history.
 
@@ -548,7 +552,7 @@ If the session ends `partial` or `blocked`, commit a WIP checkpoint with the sam
 
 Update the resume brief in the master: current phase, last verdict, next action, open decisions. Write the next phase plan only when the previous phase is closed, then stop at the approval gate and ask the user. The next session starts with the `plan-resume` skill, which reads the master plan, the current phase plan, the git state, and the recorded commit; do not rely on conversation history that a later session will not have. In yolo mode, write the next phase plan, auto-approve it, and continue; stop only at a stop condition.
 
-Run `progressive_plan.py status <plan-dir>` to confirm the next legal action. When the final phase is `done` and every definition-of-done item is met, run `report <plan-dir>` and follow the End of plan gate in Branch and PR gates: offer a draft PR if none exists, ask whether to keep or remove the plan files, archive them when kept, push every disposition commit, and update the PR title and body for the implemented outcome. In yolo mode, use the defaults in Yolo mode instead of asking: archive the plan files, update the PR, and leave it as a draft. The title uses a conventional-commit prefix; the body covers the issue, what was done, the decisions, and verification.
+Run `progressive_plan.py status <plan-dir>` to confirm the next legal action. When the final phase is `done` and every definition-of-done item is met, run `report <plan-dir>` and follow the End of plan gate in Branch and PR gates: offer a draft PR if none exists, ask whether to keep or remove the plan files, archive them when kept, push every disposition commit, and update the PR title and body for the implemented outcome. In yolo mode, use the defaults in Yolo mode instead of asking: archive the plan files, update the PR, and leave it as a draft. The title uses a conventional-commit prefix; the body is the `pr-body` draft (Summary, Evidence, Merge Danger).
 
 ## User-facing closeout report
 
