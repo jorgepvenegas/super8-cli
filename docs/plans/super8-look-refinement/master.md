@@ -120,10 +120,10 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | f293328 | [report](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
-| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 40148d2 | [report](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md) |
-| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | b422ed0 | [report](phases/03-cli-flags-end-to-end-integration-tests-and-docs/plan.md) |
-| P4 | 2026-12-12 | addressed | A1, A2, A3, A4 | fac88bb | [report](phases/04-local-web-studio-integration/plan.md) |
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 86a88f7 | [report](phases/01-resolution-presets-spatial-scaling-and-visual-calibration/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 81e855f | [report](phases/02-procedural-film-wear-and-splice-flash-transitions/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 70a5f69 | [report](phases/03-cli-flags-end-to-end-integration-tests-and-docs/plan.md) |
+| P4 | 2026-12-12 | addressed | A1, A2, A3, A4 | 420a1f3 | [report](phases/04-local-web-studio-integration/plan.md) |
 
 ## 12. Resume brief
 

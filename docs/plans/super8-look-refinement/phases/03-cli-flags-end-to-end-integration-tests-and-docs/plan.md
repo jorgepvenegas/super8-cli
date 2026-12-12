@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: b422ed0
+- Commit: 70a5f69
 - Implementation mode: subagent
 - Implemented by: p3-worker
 - Implemented at: 2026-12-12
@@ -52,7 +52,7 @@ Out of scope:
 
 ## 5. Entry conditions
 
-- [x] P1 (`f293328`) and P2 (`40148d2`) are closed (`done`) and branch `plan/super8-look-refinement` is clean with 153 tests passing — verify: `git status --short && uv run pytest -q` (passed: clean branch, 153 passed in 24.10s)
+- [x] P1 (`86a88f7`) and P2 (`81e855f`) are closed (`done`) and branch `plan/super8-look-refinement` is clean with 153 tests passing — verify: `git status --short && uv run pytest -q` (passed: clean branch, 153 passed in 24.10s)
 - [x] Phase plan revalidated against current master version (v7)
 - [x] User approved this phase plan (yolo authorization recorded in master) — verify: `Approved by` is set and status is `in_progress` (transitioned from `ready` by coordinator)
 
