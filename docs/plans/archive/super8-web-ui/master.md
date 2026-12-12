@@ -9,7 +9,7 @@
 - Mode: yolo
 - Mode authorized by: user, 2026-12-12
 - Owner: coordinator
-- Plan directory: `docs/plans/super8-web-ui`
+- Plan directory: `docs/plans/archive/super8-web-ui`
 - Branch: `plan/super8-web-ui`
 - History: per-phase
 
