@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "solidcraft": {
+      "command": "/opt/homebrew/bin/solidcraft-cli",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
