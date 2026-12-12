@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 
@@ -10,6 +11,7 @@ from super8 import (
     STOCK_PRESETS,
     AspectMode,
     AudioMode,
+    FilmDecade,
     FilmStock,
     InvalidOptionError,
     RenderOptions,
@@ -17,8 +19,11 @@ from super8 import (
     SpliceFlashMode,
     dimensions_for_resolution,
     get_preset,
+    presets_by_decade,
     resolution_for_dimensions,
 )
+
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def test_default_render_options_match_spec() -> None:
@@ -40,7 +45,27 @@ def test_default_render_options_match_spec() -> None:
 
 
 def test_all_film_stocks_have_distinct_presets() -> None:
-    assert set(STOCK_PRESETS) == {FilmStock.KODACHROME, FilmStock.EKTACHROME, FilmStock.TRIX}
+    expected_stocks = [
+        FilmStock.NITRATE,
+        FilmStock.TECHNICOLOR,
+        FilmStock.PLUSX,
+        FilmStock.ANSCOCHROME,
+        FilmStock.TRIX,
+        FilmStock.FUJICHROME,
+        FilmStock.DOUBLEX,
+        FilmStock.KODACHROME,
+        FilmStock.EKTACHROME160,
+        FilmStock.AGFACHROME,
+        FilmStock.EASTMAN5247,
+        FilmStock.VELVIA,
+        FilmStock.CROSSPROCESS,
+        FilmStock.EKTACHROME,
+        FilmStock.VISION3_200T,
+        FilmStock.VISION3_50D,
+        FilmStock.VISION3_500T,
+    ]
+    assert list(FilmStock) == expected_stocks
+    assert list(STOCK_PRESETS) == expected_stocks
 
     kodachrome = get_preset(FilmStock.KODACHROME)
     ektachrome = get_preset("EKTACHROME")
@@ -49,6 +74,7 @@ def test_all_film_stocks_have_distinct_presets() -> None:
     assert kodachrome.monochrome is False
     assert ektachrome.monochrome is False
     assert trix.monochrome is True
+    assert trix.is_neutral_monochrome is True
     assert trix.saturation == 0.0
 
     # Kodachrome is warmer (positive red/negative blue) whereas Ektachrome leans cool/blue.
@@ -59,10 +85,145 @@ def test_all_film_stocks_have_distinct_presets() -> None:
     assert ektachrome.grain_strength < kodachrome.grain_strength < trix.grain_strength
     assert trix.contrast > kodachrome.contrast
 
+    # Existing three stocks preserve default filtergraph extension values for exact compatibility.
+    for legacy_preset in (kodachrome, ektachrome, trix):
+        assert legacy_preset.monochrome_tint is None
+        assert legacy_preset.halation_lut is None
+        assert legacy_preset.flicker_strength == 1.0
+        assert legacy_preset.softness == 1.0
+
+
+def test_presets_metadata_decades_swatches_and_distinct_parameters() -> None:
+    expected_decades = [
+        FilmDecade.D1920S,
+        FilmDecade.D1930S,
+        FilmDecade.D1940S,
+        FilmDecade.D1950S,
+        FilmDecade.D1960S,
+        FilmDecade.D1970S,
+        FilmDecade.D1980S,
+        FilmDecade.D1990S,
+        FilmDecade.D2000S,
+        FilmDecade.D2010S,
+    ]
+    assert list(FilmDecade) == expected_decades
+    assert [decade.value for decade in FilmDecade] == [f"{year}s" for year in range(1920, 2020, 10)]
+
+    grouped = presets_by_decade()
+    assert list(grouped) == expected_decades
+
+    seen_stocks: list[FilmStock] = []
+    for decade, decade_presets in grouped.items():
+        assert len(decade_presets) >= 1
+        for preset in decade_presets:
+            assert preset.decade is decade
+            seen_stocks.append(preset.stock)
+
+    assert len(seen_stocks) == len(FilmStock)
+    assert set(seen_stocks) == set(FilmStock)
+
+    tuning_signatures: set[tuple[object, ...]] = set()
+    neutral_mono_stocks: set[FilmStock] = set()
+    tinted_mono_stocks: set[FilmStock] = set()
+
+    for stock in FilmStock:
+        preset = STOCK_PRESETS[stock]
+        assert preset.stock is stock
+        assert preset.name.strip() != ""
+        assert preset.description.strip() != ""
+        assert isinstance(preset.decade, FilmDecade)
+
+        # Case-insensitive and whitespace-trimmed lookup works for every stock.
+        assert get_preset(stock) is preset
+        assert get_preset(stock.value.upper()) is preset
+        assert get_preset(f"  {stock.value}  ") is preset
+
+        # Swatch colors are 3 valid #RRGGBB hex strings.
+        assert len(preset.swatch_colors) == 3
+        for color in preset.swatch_colors:
+            assert _HEX_COLOR_RE.match(color), f"Invalid hex swatch {color!r} on {stock.value}"
+
+        # Calibrated numeric parameters are finite and in valid ranges.
+        for val in (
+            preset.contrast,
+            preset.brightness,
+            preset.saturation,
+            preset.gamma,
+            preset.grain_strength,
+            preset.halation_strength,
+            preset.halation_radius,
+            preset.vignette_angle,
+            preset.weave_amplitude,
+            preset.flicker_strength,
+            preset.softness,
+            *preset.shadows_rgb,
+            *preset.midtones_rgb,
+            *preset.highlights_rgb,
+        ):
+            assert math.isfinite(val)
+
+        assert preset.contrast > 0.0
+        assert preset.gamma > 0.0
+        assert preset.saturation >= 0.0
+        assert preset.grain_strength >= 0.0
+        assert preset.halation_strength >= 0.0
+        assert preset.halation_radius >= 0.0
+        assert preset.vignette_angle >= 0.0
+        assert preset.weave_amplitude >= 0.0
+        assert preset.flicker_strength >= 0.0
+        assert preset.softness >= 0.0
+
+        if preset.monochrome_tint is not None:
+            assert preset.monochrome is True
+            assert preset.is_neutral_monochrome is False
+            assert preset.saturation > 0.0
+            for multiplier in preset.monochrome_tint:
+                assert math.isfinite(multiplier)
+                assert 0.0 <= 0.56 * multiplier <= 2.0
+            tinted_mono_stocks.add(stock)
+        elif preset.monochrome:
+            assert preset.is_neutral_monochrome is True
+            assert preset.saturation == 0.0
+            neutral_mono_stocks.add(stock)
+        else:
+            assert preset.is_neutral_monochrome is False
+
+        if preset.halation_lut is not None:
+            assert len(preset.halation_lut) == 3
+            for threshold, gain in preset.halation_lut:
+                assert 0 <= threshold <= 255
+                assert math.isfinite(gain) and gain > 0.0
+
+        tuning_signatures.add(
+            (
+                preset.monochrome,
+                preset.monochrome_tint,
+                preset.contrast,
+                preset.brightness,
+                preset.saturation,
+                preset.gamma,
+                preset.shadows_rgb,
+                preset.midtones_rgb,
+                preset.highlights_rgb,
+                preset.grain_strength,
+                preset.halation_strength,
+                preset.halation_radius,
+                preset.halation_lut,
+                preset.vignette_angle,
+                preset.weave_amplitude,
+                preset.flicker_strength,
+                preset.softness,
+            )
+        )
+
+    assert len(tuning_signatures) == len(FilmStock)
+    assert neutral_mono_stocks == {FilmStock.PLUSX, FilmStock.TRIX, FilmStock.DOUBLEX}
+    assert tinted_mono_stocks == {FilmStock.NITRATE}
+
 
 def test_get_preset_rejects_unknown_stock() -> None:
     with pytest.raises(InvalidOptionError, match="Unknown film stock"):
-        get_preset("velvia")
+        get_preset("unknown_stock")
 
 
 @pytest.mark.parametrize("fps", [0, -18, True])

@@ -737,3 +737,117 @@ def test_render_splice_flash_transitions_preserve_duration_audio_color_and_previ
     assert head_luma > mid_both_luma + 35.0
     assert tail_luma > mid_both_luma + 35.0
     assert abs(mid_both_luma - mid_none_luma) < 5.0
+
+
+def test_render_tinted_nitrate_sepia_and_neutral_bw_stocks(
+    sample_color_audio_clip: Path, tmp_path: Path
+) -> None:
+    w480, h480 = dimensions_for_resolution(Resolution.R480P)
+
+    nitrate_out = tmp_path / "nitrate_480p.mp4"
+    render_video(
+        sample_color_audio_clip,
+        nitrate_out,
+        RenderOptions(
+            stock=FilmStock.NITRATE,
+            width=w480,
+            height=h480,
+            grain=0.0,
+            border=True,
+            audio=AudioMode.SILENT,
+            preview_seconds=0.3,
+        ),
+    )
+    nitrate_info = probe_media(nitrate_out)
+    assert (nitrate_info.width, nitrate_info.height) == (640, 480)
+    assert nitrate_info.video_codec == "h264"
+
+    nitrate_rgb = _decode_first_frame_rgb(nitrate_out, w480, h480)
+    mean_r, mean_g, mean_b = _mean_interior_rgb(nitrate_rgb, w480, h480)
+    # 1920s nitrate produces an observable warm sepia cast (R > G > B).
+    assert mean_r > mean_g > mean_b
+    assert mean_r - mean_b > 20.0
+
+    # Untinted monochrome stocks (Plus-X and Double-X) stay strictly chroma-neutral even with
+    # gate border and splice flashes enabled.
+    for neutral_stock in (FilmStock.PLUSX, FilmStock.DOUBLEX):
+        neutral_out = tmp_path / f"{neutral_stock.value}_480p.mp4"
+        render_video(
+            sample_color_audio_clip,
+            neutral_out,
+            RenderOptions(
+                stock=neutral_stock,
+                width=w480,
+                height=h480,
+                border=True,
+                splice_flash=SpliceFlashMode.BOTH,
+                audio=AudioMode.SILENT,
+                preview_seconds=0.3,
+            ),
+        )
+        neutral_info = probe_media(neutral_out)
+        assert (neutral_info.width, neutral_info.height) == (640, 480)
+        assert neutral_info.video_codec == "h264"
+
+        frames = _decode_all_frames_rgb(neutral_out, w480, h480)
+        assert len(frames) >= 2
+        for frame in (frames[0], frames[len(frames) // 2], frames[-1]):
+            assert _max_rgb_spread(frame) <= 8
+
+
+def test_render_cross_decade_color_stocks_differentiate_warmth_and_saturation(
+    sample_color_audio_clip: Path, tmp_path: Path
+) -> None:
+    w480, h480 = dimensions_for_resolution(Resolution.R480P)
+    stocks = (
+        FilmStock.TECHNICOLOR,
+        FilmStock.ANSCOCHROME,
+        FilmStock.EKTACHROME160,
+        FilmStock.VELVIA,
+        FilmStock.VISION3_500T,
+    )
+    frames: dict[FilmStock, bytes] = {}
+    for stock in stocks:
+        out_path = tmp_path / f"{stock.value}_480p.mp4"
+        render_video(
+            sample_color_audio_clip,
+            out_path,
+            RenderOptions(
+                stock=stock,
+                width=w480,
+                height=h480,
+                border=False,
+                grain=0.0,
+                audio=AudioMode.SILENT,
+                preview_seconds=0.3,
+            ),
+        )
+        info = probe_media(out_path)
+        assert (info.width, info.height) == (640, 480)
+        assert info.video_codec == "h264"
+        frames[stock] = _decode_first_frame_rgb(out_path, w480, h480)
+
+    def mean_red_minus_blue(raw_rgb: bytes) -> float:
+        diffs = [raw_rgb[i] - raw_rgb[i + 2] for i in range(0, len(raw_rgb), 15)]
+        return sum(diffs) / len(diffs)
+
+    def mean_chroma_spread(raw_rgb: bytes) -> float:
+        spreads = [
+            max(raw_rgb[i], raw_rgb[i + 1], raw_rgb[i + 2])
+            - min(raw_rgb[i], raw_rgb[i + 1], raw_rgb[i + 2])
+            for i in range(0, len(raw_rgb), 15)
+        ]
+        return sum(spreads) / len(spreads)
+
+    # 1930s Technicolor renders noticeably warmer than cool tungsten 2010s Vision3 500T.
+    tech_warmth = mean_red_minus_blue(frames[FilmStock.TECHNICOLOR])
+    v500t_warmth = mean_red_minus_blue(frames[FilmStock.VISION3_500T])
+    assert tech_warmth > v500t_warmth + 10.0
+
+    # Hyper-saturated 1990s Velvia 50 has higher chroma spread than pastel 1950s Anscochrome.
+    velvia_chroma = mean_chroma_spread(frames[FilmStock.VELVIA])
+    ansco_chroma = mean_chroma_spread(frames[FilmStock.ANSCOCHROME])
+    assert velvia_chroma > ansco_chroma + 12.0
+
+    # All five color renders produce distinct pixel output.
+    assert len(set(frames.values())) == len(stocks)

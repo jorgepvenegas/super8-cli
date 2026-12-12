@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from super8.ffmpeg import probe_media, run_ffmpeg
+from super8.models import FilmStock
 from super8.web import create_app
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "src" / "super8" / "web" / "static"
@@ -262,7 +263,7 @@ def test_end_to_end_ui_session_workflow(sample_ui_clip: Path, tmp_path: Path) ->
         assert presets_resp.status_code == 200
         presets_data = presets_resp.json()
         stocks = [item["stock"] for item in presets_data["presets"]]
-        assert stocks == ["kodachrome", "ektachrome", "trix"]
+        assert stocks == [stock.value for stock in FilmStock]
 
         # 2. Upload local video clip via /api/probe.
         with sample_ui_clip.open("rb") as handle:

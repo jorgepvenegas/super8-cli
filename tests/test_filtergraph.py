@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -836,3 +837,133 @@ def test_build_preview_frame_command_applies_timestamp_offset_for_wear_and_splic
     original_fc = _extract_filter_complex(original_cmd)
     assert "drawbox=" not in original_fc
     assert "eval=frame" not in original_fc
+
+
+def test_all_seventeen_stocks_produce_unique_deterministic_filtergraphs() -> None:
+    graphs: dict[FilmStock, str] = {}
+    for stock in FilmStock:
+        preset = get_preset(stock)
+        options = RenderOptions(stock=stock, splice_flash=SpliceFlashMode.START)
+        first = build_filter_complex(options, preset, has_audio=False)
+        second = build_filter_complex(options, preset, has_audio=False)
+        assert first == second
+        graphs[stock] = first
+
+    assert len(graphs) == 17
+    assert len(set(graphs.values())) == 17
+
+
+def test_legacy_three_stocks_preserve_exact_filtergraph_parameters() -> None:
+    expected = {
+        FilmStock.KODACHROME: (
+            "unsharp=5:5:-0.35:5:5:-0.20,"
+            "format=gbrp,"
+            "colorbalance=rs=0.045:gs=-0.012:bs=-0.055:"
+            "rm=0.075:gm=0.022:bm=-0.070:rh=0.090:gh=0.035:bh=-0.055",
+            r"lutrgb=r=clip((val-170)*2.8\,0\,255):g=clip((val-200)*1.6\,0\,255):b=clip((val-230)*0.7\,0\,255)",
+            "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
+            "r=8+227*",
+        ),
+        FilmStock.EKTACHROME: (
+            "unsharp=5:5:-0.35:5:5:-0.20,"
+            "format=gbrp,"
+            "colorbalance=rs=-0.070:gs=0.015:bs=0.105:"
+            "rm=-0.035:gm=0.022:bm=0.065:rh=-0.015:gh=0.010:bh=0.035",
+            r"lutrgb=r=clip((val-170)*2.8\,0\,255):g=clip((val-200)*1.6\,0\,255):b=clip((val-230)*0.7\,0\,255)",
+            "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
+            "r=8+227*",
+        ),
+        FilmStock.TRIX: (
+            "unsharp=5:5:-0.35:5:5:-0.20,"
+            "format=gbrp,"
+            "colorchannelmixer=.32:.56:.12:0:.32:.56:.12:0:.32:.56:.12",
+            r"lutrgb=r=clip((val-190)*2.4\,0\,255):g=clip((val-190)*2.4\,0\,255):b=clip((val-190)*2.4\,0\,255)",
+            "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
+            "r=8+217*",
+        ),
+    }
+    for stock, snippets in expected.items():
+        fc = build_filter_complex(RenderOptions(stock=stock), get_preset(stock), has_audio=False)
+        for snippet in snippets:
+            assert snippet in fc
+
+
+def test_tinted_nitrate_vs_neutral_monochrome_filtergraph_rules() -> None:
+    media = _sample_media(has_audio=False)
+
+    nitrate_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.NITRATE, border=True, splice_flash=SpliceFlashMode.BOTH),
+        get_preset(FilmStock.NITRATE),
+        has_audio=False,
+        media_info=media,
+    )
+    assert (
+        "colorchannelmixer=0.365:0.638:0.137:0:0.307:0.538:0.115:0:0.230:0.403:0.086" in nitrate_fc
+    )
+    assert "colorbalance=" not in nitrate_fc
+    assert "saturation=0.920" in nitrate_fc
+    assert "saturation=0.000" not in nitrate_fc
+    assert "c1s=0:c2s=0" in nitrate_fc
+    # Sepia-tinted nitrate uses warm sprocket & warm splice flashes, not sterile neutral white.
+    assert "r=8+227*" in nitrate_fc
+    assert "g=8+216*" in nitrate_fc
+    assert "b=8+197*" in nitrate_fc
+    assert "0xFFF4DC" in nitrate_fc
+    assert "0xFFFFFF" not in nitrate_fc
+
+    for neutral_stock in (FilmStock.TRIX, FilmStock.PLUSX, FilmStock.DOUBLEX):
+        neutral_fc = build_filter_complex(
+            RenderOptions(stock=neutral_stock, border=True, splice_flash=SpliceFlashMode.BOTH),
+            get_preset(neutral_stock),
+            has_audio=False,
+            media_info=media,
+        )
+        assert "colorchannelmixer=.32:.56:.12:0:.32:.56:.12:0:.32:.56:.12" in neutral_fc
+        assert "colorbalance=" not in neutral_fc
+        assert "saturation=0.000" in neutral_fc
+        assert "c1s=0:c2s=0" in neutral_fc
+        assert "r=8+217*" in neutral_fc
+        assert "g=8+217*" in neutral_fc
+        assert "b=8+217*" in neutral_fc
+        assert "0xFFFFFF" in neutral_fc
+        assert "0xFFF4DC" not in neutral_fc
+
+
+def test_custom_halation_lut_softness_and_flicker_scaling() -> None:
+    nitrate_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.NITRATE), get_preset(FilmStock.NITRATE), has_audio=False
+    )
+    v50d_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.VISION3_50D),
+        get_preset(FilmStock.VISION3_50D),
+        has_audio=False,
+    )
+    v500t_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.VISION3_500T),
+        get_preset(FilmStock.VISION3_500T),
+        has_audio=False,
+    )
+
+    # Custom halation LUT expressions match preset thresholds/gains.
+    assert (
+        r"lutrgb=r=clip((val-156)*3.2\,0\,255):g=clip((val-208)*1.2\,0\,255):b=clip((val-238)*0.5\,0\,255)"
+        in v500t_fc
+    )
+    assert (
+        r"lutrgb=r=clip((val-180)*2.5\,0\,255):g=clip((val-195)*2.0\,0\,255):b=clip((val-220)*1.1\,0\,255)"
+        in nitrate_fc
+    )
+
+    # Optical softness scales unsharp luma/chroma amounts (1920s nitrate softer than modern 50D).
+    assert "unsharp=5:5:-0.54:5:5:-0.31" in nitrate_fc
+    assert "unsharp=5:5:-0.23:5:5:-0.13" in v50d_fc
+
+    # Flicker amplitude scales proportionally and omits the flicker eq stage when set to 0.0.
+    assert "eq=brightness=0.022*sin(2*PI*t*6.3)+0.015*sin(2*PI*t*11.1):eval=frame" in nitrate_fc
+    assert "eq=brightness=0.007*sin(2*PI*t*6.3)+0.004*sin(2*PI*t*11.1):eval=frame" in v50d_fc
+
+    no_flicker_preset = replace(get_preset(FilmStock.VISION3_50D), flicker_strength=0.0)
+    no_flicker_fc = build_filter_complex(
+        RenderOptions(stock=FilmStock.VISION3_50D), no_flicker_preset, has_audio=False
+    )
+    assert "eval=frame" not in no_flicker_fc

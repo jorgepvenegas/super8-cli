@@ -130,7 +130,7 @@ def test_root_and_presets_metadata() -> None:
         assert payload["defaults"]["resolution"] == "720p"
         assert payload["defaults"]["aspect"] == "crop"
         assert payload["defaults"]["crf"] == 18
-        assert set(payload["options"]["stocks"]) == {"kodachrome", "ektachrome", "trix"}
+        assert payload["options"]["stocks"] == [stock.value for stock in FilmStock]
         assert payload["options"]["resolutions"] == ["480p", "720p", "1080p"]
         assert payload["options"]["wear_range"] == {"min": 0.0, "max": 1.0, "step": 0.05}
         assert payload["options"]["splice_flash_modes"] == ["none", "start", "end", "both"]
@@ -549,7 +549,7 @@ def test_validation_path_traversal_unknown_ids_and_lifespan_cleanup(
 
         # Invalid render settings and preview parameters are rejected with 422.
         for bad_payload in (
-            {"clip_id": clip_id, "stock": "velvia"},
+            {"clip_id": clip_id, "stock": "unknown_stock"},
             {"clip_id": clip_id, "grain": 3.5},
             {"clip_id": clip_id, "wear": -0.1},
             {"clip_id": clip_id, "wear": 1.2},

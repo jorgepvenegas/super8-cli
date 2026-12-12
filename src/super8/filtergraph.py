@@ -68,10 +68,17 @@ def _spatial_scale(width: int, height: int) -> float:
     return min(width, height) / _REFERENCE_SHORT_EDGE
 
 
-def _build_unsharp_filter(scale: float) -> str:
+def _build_unsharp_filter(scale: float, softness: float = 1.0) -> str:
     """Build resolution-scaled vintage optical softening filter with odd kernel in [3, 13]."""
     matrix = max(3, min(13, 2 * round(2.0 * scale) + 1))
-    return f"unsharp={matrix}:{matrix}:-0.35:{matrix}:{matrix}:-0.20"
+    clamped = max(0.0, softness)
+    luma = max(-1.5, -0.35 * clamped)
+    chroma = max(-1.5, -0.20 * clamped)
+    if luma == 0.0:
+        luma = 0.0
+    if chroma == 0.0:
+        chroma = 0.0
+    return f"unsharp={matrix}:{matrix}:{luma:.2f}:{matrix}:{matrix}:{chroma:.2f}"
 
 
 def resolve_output_dimensions(
@@ -131,7 +138,15 @@ def _build_framing_filters(
 
 def _build_rgb_grade_filter(preset: StockPreset) -> str:
     if preset.monochrome:
-        return "colorchannelmixer=.32:.56:.12:0:.32:.56:.12:0:.32:.56:.12"
+        if preset.monochrome_tint is None:
+            return "colorchannelmixer=.32:.56:.12:0:.32:.56:.12:0:.32:.56:.12"
+        tr, tg, tb = preset.monochrome_tint
+        return (
+            f"colorchannelmixer="
+            f"{0.32 * tr:.3f}:{0.56 * tr:.3f}:{0.12 * tr:.3f}:0:"
+            f"{0.32 * tg:.3f}:{0.56 * tg:.3f}:{0.12 * tg:.3f}:0:"
+            f"{0.32 * tb:.3f}:{0.56 * tb:.3f}:{0.12 * tb:.3f}"
+        )
 
     rs, gs, bs = preset.shadows_rgb
     rm, gm, bm = preset.midtones_rgb
@@ -144,8 +159,16 @@ def _build_rgb_grade_filter(preset: StockPreset) -> str:
     )
 
 
-def _build_halation_lut(monochrome: bool) -> str:
-    if monochrome:
+def _build_halation_lut(preset: StockPreset) -> str:
+    if preset.halation_lut is not None:
+        (r_thresh, r_gain), (g_thresh, g_gain), (b_thresh, b_gain) = preset.halation_lut
+        return (
+            rf"lutrgb="
+            rf"r=clip((val-{r_thresh})*{r_gain:.1f}\,0\,255):"
+            rf"g=clip((val-{g_thresh})*{g_gain:.1f}\,0\,255):"
+            rf"b=clip((val-{b_thresh})*{b_gain:.1f}\,0\,255)"
+        )
+    if preset.monochrome:
         expr = r"clip((val-190)*2.4\,0\,255)"
         return f"lutrgb=r={expr}:g={expr}:b={expr}"
     # Red scatters deepest through film emulsion, giving warm red-amber halation on color stocks.
@@ -155,6 +178,14 @@ def _build_halation_lut(monochrome: bool) -> str:
         r"g=clip((val-200)*1.6\,0\,255):"
         r"b=clip((val-230)*0.7\,0\,255)"
     )
+
+
+def _build_flicker_filter(flicker_strength: float) -> str | None:
+    if flicker_strength <= 0.0:
+        return None
+    amp1 = 0.012 * flicker_strength
+    amp2 = 0.008 * flicker_strength
+    return f"eq=brightness={amp1:.3f}*sin(2*PI*t*6.3)+{amp2:.3f}*sin(2*PI*t*11.1):eval=frame"
 
 
 def _build_grain_filter(options: RenderOptions, preset: StockPreset) -> str | None:
@@ -285,7 +316,7 @@ def _build_splice_flash_filters(
     # Apply overexposure lift before tinted drawbox bands so warm amber cast is not clipped white.
     filters = [f"eq=brightness={brightness_expr}:eval=frame"]
 
-    bands = _SPLICE_FLASH_MONO_BANDS if preset.monochrome else _SPLICE_FLASH_COLOR_BANDS
+    bands = _SPLICE_FLASH_MONO_BANDS if preset.is_neutral_monochrome else _SPLICE_FLASH_COLOR_BANDS
     b1 = flash_dur * 0.35
     b2 = flash_dur * 0.70
     head_enables = (
@@ -373,7 +404,7 @@ def _build_border_mask_chain(width: int, height: int, *, monochrome: bool) -> st
     )
 
     matte_level = 8
-    # Keep monochrome borders chroma-neutral so Tri-X output remains strictly grayscale.
+    # Keep untinted monochrome borders chroma-neutral so B&W stocks remain strictly grayscale.
     sprocket_rgb = (225, 225, 225) if monochrome else (235, 224, 205)
     r_delta, g_delta, b_delta = (channel - matte_level for channel in sprocket_rgb)
 
@@ -422,7 +453,7 @@ def build_filter_complex(
 
     pre_halation = [
         *_build_framing_filters(options, preset, target_w, target_h, scale=scale),
-        _build_unsharp_filter(scale),
+        _build_unsharp_filter(scale, preset.softness),
         "format=gbrp",
         _build_rgb_grade_filter(preset),
     ]
@@ -438,9 +469,12 @@ def build_filter_complex(
     if grain_filter is not None:
         post_halation.append(grain_filter)
 
+    flicker_filter = _build_flicker_filter(preset.flicker_strength)
+    if flicker_filter is not None:
+        post_halation.append(flicker_filter)
+
     post_halation.extend(
         [
-            "eq=brightness=0.012*sin(2*PI*t*6.3)+0.008*sin(2*PI*t*11.1):eval=frame",
             f"vignette=angle={preset.vignette_angle:.3f}:eval=init",
             *_build_wear_filters(
                 options,
@@ -467,16 +501,16 @@ def build_filter_complex(
     if preset.halation_strength > 0.0 and preset.halation_radius > 0.0:
         halation_sigma = max(0.5, preset.halation_radius * scale)
         chains.append(f"[0:v]{','.join(pre_halation)},split=2[base][hisrc]")
-        chains.append(
-            f"[hisrc]{_build_halation_lut(preset.monochrome)},gblur=sigma={halation_sigma:.2f}[hi]"
-        )
+        chains.append(f"[hisrc]{_build_halation_lut(preset)},gblur=sigma={halation_sigma:.2f}[hi]")
         blend = f"blend=all_mode=screen:all_opacity={preset.halation_strength:.3f}"
         chains.append(f"[base][hi]{blend},{','.join(post_halation)}{video_end_label}")
     else:
         chains.append(f"[0:v]{','.join([*pre_halation, *post_halation])}{video_end_label}")
 
     if options.border:
-        chains.append(_build_border_mask_chain(target_w, target_h, monochrome=preset.monochrome))
+        chains.append(
+            _build_border_mask_chain(target_w, target_h, monochrome=preset.is_neutral_monochrome)
+        )
         chains.append(
             f"[vgraded][mask]overlay=0:0:shortest=0:repeatlast=1:eof_action=repeat,"
             f"format=yuv420p{_VIDEO_OUT_LABEL}"
