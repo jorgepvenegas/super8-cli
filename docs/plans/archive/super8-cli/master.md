@@ -119,7 +119,7 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 |---|---|---|---|---|
 | R1 | Complex per-pixel FFmpeg expressions (`geq`) can be slow on high-res video; procedural gate/sprocket mask and weave must be kept lightweight or generated once as a cached single-frame overlay/alpha mask within FFmpeg. | Coordinator / P2 worker | P2 | resolved |
 | R2 | Input videos without an audio track must not fail when `--audio vintage` or `--audio keep` is selected. | P2 worker | P2 | resolved |
-| R3 | No git remote configured on this local repository, so draft PR creation on GitHub is unavailable unless a remote is added later. | User | End of plan | open |
+| R3 | No git remote configured on this local repository, so draft PR creation on GitHub is unavailable unless a remote is added later. | User | End of plan | resolved |
 
 ## 11. Closeout history
 
@@ -133,7 +133,7 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 - Current phase: none
 - Last verdict: addressed
-- Next action: Decide whether to keep (archive) or remove the completed plan files on `plan/super8-cli`, then condense branch history (`History: per-phase`).
+- Next action: Review draft PR https://github.com/jorgepvenegas/super8-cli/pull/1 and mark ready / merge when satisfied.
 - Open decisions: none
-- PR: none (local git repository has no remote configured)
+- PR: https://github.com/jorgepvenegas/super8-cli/pull/1
 - Last updated: 2026-12-12
