@@ -1,13 +1,13 @@
 # Master Plan — Expand Film Stock Presets Across Decades
 
 - Plan ID: `expand-film-stocks`
-- Master version: 4
+- Master version: 6
 - Status: active
 - Created: 2026-12-12
 - Source: user request
 - Size: large
-- Mode: standard
-- Mode authorized by: none
+- Mode: yolo
+- Mode authorized by: user, 2026-12-12
 - Owner: coordinator
 - Plan directory: `docs/plans/expand-film-stocks`
 - Branch: `plan/expand-film-stocks`
@@ -33,8 +33,8 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — `FilmDecade` enum (`1920s`–`2010s`) and 17 `FilmStock` presets (`nitrate`, `technicolor`, `plusx`, `anscochrome`, `trix`, `fujichrome`, `doublex`, `kodachrome`, `ektachrome160`, `agfachrome`, `eastman5247`, `velvia`, `crossprocess`, `ektachrome`, `vision3_200t`, `vision3_50d`, `vision3_500t`) are exported from `super8` with extended `StockPreset` metadata (`decade`, `swatch_colors`, `monochrome_tint`, `halation_lut`, `flicker_strength`, `softness`), valid lookup/normalization, and `kodachrome` preserved as default — verify: `uv run pytest tests/test_models.py`
-- [ ] D2 — Deterministic, zero-dependency FFmpeg filtergraph renders tinted monochrome (e.g., 1920s sepia `nitrate`), per-stock halation LUTs, optical softness, and flicker intensity while preserving byte-for-byte identical filtergraphs for `kodachrome`, `ektachrome`, and `trix`, strict chroma neutrality for untinted B&W stocks (`trix`, `plusx`, `doublex`), and distinct visual renders across eras — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
+- [x] D1 — `FilmDecade` enum (`1920s`–`2010s`) and 17 `FilmStock` presets (`nitrate`, `technicolor`, `plusx`, `anscochrome`, `trix`, `fujichrome`, `doublex`, `kodachrome`, `ektachrome160`, `agfachrome`, `eastman5247`, `velvia`, `crossprocess`, `ektachrome`, `vision3_200t`, `vision3_50d`, `vision3_500t`) are exported from `super8` with extended `StockPreset` metadata (`decade`, `swatch_colors`, `monochrome_tint`, `halation_lut`, `flicker_strength`, `softness`), valid lookup/normalization, and `kodachrome` preserved as default — verify: `uv run pytest tests/test_models.py`
+- [x] D2 — Deterministic, zero-dependency FFmpeg filtergraph renders tinted monochrome (e.g., 1920s sepia `nitrate`), per-stock halation LUTs, optical softness, and flicker intensity while preserving byte-for-byte identical filtergraphs for `kodachrome`, `ektachrome`, and `trix`, strict chroma neutrality for untinted B&W stocks (`trix`, `plusx`, `doublex`), and distinct visual renders across eras — verify: `uv run pytest tests/test_filtergraph.py tests/test_render_integration.py`
 - [ ] D3 — `super8 --list-presets` groups stocks chronologically by decade with the `[default]` marker on `kodachrome`, `super8 --preset STOCK` accepts all 17 flat stock slugs, and `README.md` documents the expanded decade/stock catalog matching CLI output — verify: `uv run pytest tests/test_cli.py && uv run super8 --list-presets`
 - [ ] D4 — `super8-ui` exposes `decade`, `swatch_colors`, and ordered `options.decades` in `GET /api/presets`, renders decade filter pills (`All` + decades) and compact stock cards with data-driven color swatches and decade badges in the static UI, and keeps core `super8` CLI strictly zero-dependency — verify: `uv run pytest tests/test_web_api.py tests/test_web_ui.py tests/test_ui_launcher.py`
 - [ ] D5 — Format, lint, strict mypy, and full test suite pass cleanly — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
@@ -75,8 +75,8 @@ flowchart LR
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Decade-Spanning Film Stock Models and Filtergraph Engine | Add FilmDecade, 17 stocks (1920s–2010s), extended StockPreset fields, and tinted monochrome/halation/softness/flicker filtergraph support with tests. | none | in_progress | [plan](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
-| P2 | CLI Decade Grouping and Documentation | Group super8 --list-presets chronologically by decade, verify all stocks via CLI, and update README.md with the expanded decade/stock reference. | P1 | planned | pending |
+| P1 | Decade-Spanning Film Stock Models and Filtergraph Engine | Add FilmDecade, 17 stocks (1920s–2010s), extended StockPreset fields, and tinted monochrome/halation/softness/flicker filtergraph support with tests. | none | done | [plan](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
+| P2 | CLI Decade Grouping and Documentation | Group super8 --list-presets chronologically by decade, verify all stocks via CLI, and update README.md with the expanded decade/stock reference. | P1 | in_progress | [plan](phases/02-cli-decade-grouping-and-documentation/plan.md) |
 | P3 | Web Studio Decade Filter UI and Swatch Metadata | Expose decade and data-driven swatch metadata in GET /api/presets and add decade filter pills plus compact stock cards in super8-ui with API/UI/launcher tests. | P2 | planned | pending |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
@@ -98,6 +98,8 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
+| L1 | 2026-12-12 | P1 | P1 | tests/test_web_api.py:552 also used 'velvia' as an invalid stock fixture in validation tests | note | Updated to 'unknown_stock' in P1 (in-scope file). | applied |
+| L2 | 2026-12-12 | P1 | P2,P3 | uv run python -S skips editable .pth files so stdlib-only import checks require PYTHONPATH=src | note | Use PYTHONPATH=src uv run python -S for stdlib-only core checks in P2 and P3. | applied |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -106,19 +108,20 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | ID | Question or risk | Owner | Needed by | Status |
 |---|---|---|---|---|
-| R1 | Tinted monochrome (`nitrate` sepia) must retain warm sepia toning through the `eq` stage while keeping strictly untinted monochrome stocks (`trix`, `plusx`, `doublex`) 100% chroma-neutral across grading, grain, border sprocket, and splice flashes. | coordinator | P1 | open |
-| R2 | Expanding `FilmStock` in P1 affects hardcoded 3-stock set assertions in `tests/test_web_api.py`, `tests/test_web_ui.py`, and `tests/test_ui_launcher.py`; those assertions must be updated in P1 so the full test suite stays green after every phase. | coordinator | P1 | open |
+| R1 | Tinted monochrome (`nitrate` sepia) must retain warm sepia toning through the `eq` stage while keeping strictly untinted monochrome stocks (`trix`, `plusx`, `doublex`) 100% chroma-neutral across grading, grain, border sprocket, and splice flashes. | coordinator | P1 | resolved |
+| R2 | Expanding `FilmStock` in P1 affects hardcoded 3-stock set assertions in `tests/test_web_api.py`, `tests/test_web_ui.py`, and `tests/test_ui_launcher.py`; those assertions must be updated in P1 so the full test suite stays green after every phase. | coordinator | P1 | resolved |
 
 ## 11. Closeout history
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | c3c5bf4 | [report](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P1
-- Last verdict: none
-- Next action: Approve and delegate P1 (`docs/plans/expand-film-stocks/phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md`).
+- Current phase: P2
+- Last verdict: addressed
+- Next action: Request user approval for P2 (`docs/plans/expand-film-stocks/phases/02-cli-decade-grouping-and-documentation/plan.md`).
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/7
 - Last updated: 2026-12-12

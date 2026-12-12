@@ -3,11 +3,11 @@
 - Plan ID: `expand-film-stocks`
 - Phase: P1
 - Plan version: 1
-- Validated against master version: 4
-- Status: in_progress
+- Validated against master version: 6
+- Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: c3c5bf4
 - Implementation mode: subagent
 - Implemented by: p1-worker
 - Implemented at: 2026-12-12
@@ -156,7 +156,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
-| None | No prior discovery ledger entries exist yet. | No adjustments required; P1 is the initial phase. |
+| L1 | `tests/test_web_api.py:552` also used `'velvia'` as an invalid stock fixture in validation tests. | Handled in S4 by updating `'velvia'` to `'unknown_stock'` within the already in-scope `tests/test_web_api.py`. |
 
 ## 9. Code standards check
 
@@ -189,12 +189,13 @@ Fill at the end of every implementation session. Set `Implemented by` and `Imple
 
 | Criterion | Verdict | Evidence |
 |---|---|---|
-| A1 | addressed | `uv run pytest tests/test_models.py` (44 passed): verified 10 consecutive `FilmDecade` entries (`1920s`–`2010s`), all 17 `FilmStock` presets from `C1`, chronological `presets_by_decade()`, valid 3-stop `#RRGGBB` `swatch_colors`, finite distinct parameters, and case-insensitive `get_preset` with unknown-slug rejection. |
-| A2 | addressed | `uv run pytest tests/test_filtergraph.py` (49 passed): verified byte-for-byte preservation of `kodachrome`, `ektachrome`, and `trix` filtergraphs, 17/17 unique deterministic filtergraphs, sepia-tinted `nitrate` with warm sprocket/splice flashes and luma-only grain, strictly neutral `trix`/`plusx`/`doublex`, and custom `halation_lut`, `softness`, and `flicker_strength` expressions. |
-| A3 | addressed | `uv run pytest tests/test_render_integration.py` (15 passed): real FFmpeg 480p renders confirmed warm sepia cast (`R > G > B`, `R - B > 20`) on `nitrate`, strict chroma neutrality (`max_rgb_spread <= 8`) on `plusx` and `doublex` with border and splice flashes, warm-vs-cool separation (`technicolor` vs `vision3_500t`), higher saturation on `velvia` vs `anscochrome`, and distinct renders across eras. |
-| A4 | addressed | `PYTHONPATH=src uv run python -S` stdlib-only import check + `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` (41 files formatted, ruff clean, mypy clean across 23 files, 169 passed, including `tests/test_ui_launcher.py` core CLI isolation checks). |
-| D1 (master) | addressed | `FilmDecade`, 17 `FilmStock` presets, extended `StockPreset` metadata, `presets_by_decade()`, and `super8` exports implemented and verified by `tests/test_models.py`. |
-| D2 (master) | addressed | Procedural FFmpeg filtergraph extended for tinted monochrome, per-stock halation LUTs, optical softness, and flicker intensity while preserving exact `kodachrome`/`ektachrome`/`trix` filtergraphs and neutral B&W stocks; verified by `tests/test_filtergraph.py` and `tests/test_render_integration.py`. |
+| A1 | met | `uv run pytest tests/test_models.py` (44 passed): verified 10 consecutive `FilmDecade` entries (`1920s`–`2010s`), all 17 `FilmStock` presets from `C1`, chronological `presets_by_decade()`, valid 3-stop `#RRGGBB` `swatch_colors`, finite distinct parameters, and case-insensitive `get_preset` with unknown-slug rejection. |
+| A2 | met | `uv run pytest tests/test_filtergraph.py` (49 passed): verified byte-for-byte preservation of `kodachrome`, `ektachrome`, and `trix` filtergraphs, 17/17 unique deterministic filtergraphs, sepia-tinted `nitrate` with warm sprocket/splice flashes and luma-only grain, strictly neutral `trix`/`plusx`/`doublex`, and custom `halation_lut`, `softness`, and `flicker_strength` expressions. |
+| A3 | met | `uv run pytest tests/test_render_integration.py` (15 passed): real FFmpeg 480p renders confirmed warm sepia cast (`R > G > B`, `R - B > 20`) on `nitrate`, strict chroma neutrality (`max_rgb_spread <= 8`) on `plusx` and `doublex` with border and splice flashes, warm-vs-cool separation (`technicolor` vs `vision3_500t`), higher saturation on `velvia` vs `anscochrome`, and distinct renders across eras. |
+| A4 | met | `PYTHONPATH=src uv run python -S` stdlib-only import check + `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest` (41 files formatted, ruff clean, mypy clean across 23 files, 169 passed, including `tests/test_ui_launcher.py` core CLI isolation checks). |
+| D1 (master) | met | `FilmDecade`, 17 `FilmStock` presets, extended `StockPreset` metadata, `presets_by_decade()`, and `super8` exports implemented and verified by `tests/test_models.py`. |
+| D2 (master) | met | Procedural FFmpeg filtergraph extended for tinted monochrome, per-stock halation LUTs, optical softness, and flicker intensity while preserving exact `kodachrome`/`ektachrome`/`trix` filtergraphs and neutral B&W stocks; verified by `tests/test_filtergraph.py` and `tests/test_render_integration.py`. |
+| D5 (master) | met | Full standards check (`ruff format --check .`, `ruff check .`, `mypy src tests`, `pytest`: 169 passed) passes cleanly after P1. |
 
 **Discoveries no earlier plan predicted:**
 
@@ -203,6 +204,6 @@ Fill at the end of every implementation session. Set `Implemented by` and `Imple
 | P1-D1 | `tests/test_web_api.py:552` also used `"velvia"` as an unknown-stock fixture in validation tests alongside line 133's 3-stock set assertion. | note | P1 | Updated `"velvia"` to `"unknown_stock"` in `tests/test_web_api.py:552` (in-scope file). |
 | P1-D2 | `uv run python -S` suppresses site-packages including the editable `.pth` hook, so stdlib-only import checks require `PYTHONPATH=src`. | note | P1 | Verified with `PYTHONPATH=src uv run python -S` and recorded in S1/Closeout. |
 
-**Master updates written:** none (coordinator owns `master.md`)
+**Master updates written:** Master bumped to v6 (`L1`, `L2` logged; `D1`, `D2` checked; `R1`, `R2` resolved; P1 closed in phase map and closeout history).
 **Next-phase updates written:** none
 **Remaining work and handoff:** P2 (decade-grouped `super8 --list-presets` and `README.md` documentation) and P3 (Web Studio `/api/presets` decade/swatch metadata and decade filter UI with data-driven swatches).
