@@ -3,11 +3,11 @@
 - Plan ID: `super8-web-ui`
 - Phase: P3
 - Plan version: 1
-- Validated against master version: 7
-- Status: in_progress
+- Validated against master version: 8
+- Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 58f6e18
 - Implementation mode: subagent
 - Implemented by: p3-launcher-worker
 - Implemented at: 2026-12-12
@@ -38,6 +38,7 @@ Wire the dedicated `super8-ui` CLI launcher bound strictly to `127.0.0.1` by def
 |---|---|---|
 | L1 | `starlette==1.10.0` (via `fastapi==0.168.0`) emits `StarletteDeprecationWarning` when `httpx` is used with `TestClient`, recommending `httpx2`. | Benign expected warning during `pytest`; keep existing `httpx` dev dependency unchanged and ensure all tests pass cleanly. |
 | L3 | `node` is not installed on `PATH` in this macOS workspace; macOS JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) validates `app.js` syntax when `node` is absent. | Keep `tests/test_web_ui.py` green during P3 full-suite verification without assuming `node` is installed. |
+| L4 | macOS Seatbelt sandbox permits `uvicorn` `socket.bind` on `127.0.0.1` but blocks outbound loopback TCP `connect` in `test_live_uvicorn_http_smoke`. | Verified `test_live_uvicorn_http_smoke` outside sandbox with full live HTTP smoke test preserved intact. |
 
 ## 3. Scope
 
@@ -174,6 +175,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | P3-D1 | macOS Seatbelt agent sandbox permits `socket.bind(("127.0.0.1", 0))` for `uvicorn`, but blocks outbound TCP `socket.connect(("127.0.0.1", port))` with `Errno 1 Operation not permitted`, so `test_live_uvicorn_http_smoke` requires `BypassSandbox: true` inside this sandbox (runs normally in unsandboxed local/CI environments). | note | P3 | Recorded in P3 closeout; kept full live HTTP smoke test intact without weakening or skipping it. |
 
-**Master updates written:** pending (coordinator records commit and closes phase)
+**Master updates written:** Master version bumped to 8; added L4 to Discovery ledger; checked off D5 and D6; resolved R4; recorded commit 58f6e18 and P3 closeout history; marked master complete and updated Resume brief.
 **Next-phase updates written:** none (final phase)
 **Remaining work and handoff:** None. Coordinator to record the P3 commit hash, close P3, and complete the master plan.
