@@ -3,11 +3,11 @@
 - Plan ID: `super8-look-refinement`
 - Phase: P2
 - Plan version: 1
-- Validated against master version: 6
-- Status: in_progress
+- Validated against master version: 7
+- Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 40148d2
 - Implementation mode: subagent
 - Implemented by: p2-worker
 - Implemented at: 2026-12-12
@@ -143,7 +143,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
-| None | No prior discovery ledger entries affect P2 (`L1` affects P1 only). | Proceeding directly with P2 using P1's `_spatial_scale` helper and calibrated border placement. |
+| L2 | Placing splice-flash `eq=brightness` before the stepped tinted `drawbox` wash bands prevents brightness lift from clipping warm amber tint to pure white on color stocks while keeping Tri-X neutral. | Applied in P2 S2 `_build_splice_flash_filters` and verified in S3 Kodachrome warmth and Tri-X neutrality tests. |
 
 ## 9. Code standards check
 

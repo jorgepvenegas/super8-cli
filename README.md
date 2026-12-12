@@ -2,7 +2,7 @@
 
 Convert digital video files or folders into authentic Super 8 film-style MP4 videos using FFmpeg.
 
-`super8` is a zero-dependency Python CLI that builds deterministic, fully procedural FFmpeg filtergraphs—no external LUTs or overlay video files required. By default it renders playable H.264 MP4 (`libx264`, `yuv420p`, `+faststart`) at 4:3 (`960x720`), 18 fps, with film stock color grading, highlight halation, organic film grain, subtle gate weave and flicker, vignette, an optional rounded film gate with left sprocket perforation, and warm vintage magnetic-stripe audio.
+`super8` is a zero-dependency Python CLI that builds deterministic, fully procedural FFmpeg filtergraphs—no external LUTs or overlay video files required. By default it renders playable H.264 MP4 (`libx264`, `yuv420p`, `+faststart`) at 4:3 `720p` (`960x720`, configurable via `--resolution`), 18 fps, with film stock color grading, highlight halation, organic film grain, subtle gate weave and flicker, vignette, an optional rounded film gate with left sprocket perforation, opt-in procedural film wear (`--wear`) and boundary splice flashes (`--splice-flash`), and warm vintage magnetic-stripe audio.
 
 ## Prerequisites
 
@@ -68,9 +68,20 @@ uv run super8 clip.mov -o clip_trix.mp4 \
   --aspect pillarbox
 ```
 
+### 1080p master with procedural film wear and splice flashes
+
+Render a 1080p (`1440x1080`) Kodachrome master with sparse procedural dust/scratches and head/tail splice flashes:
+
+```bash
+uv run super8 clip.mp4 -o clip_1080p_reel.mp4 \
+  --resolution 1080p \
+  --wear 0.45 \
+  --splice-flash both
+```
+
 ### Keep original aspect ratio
 
-Preserve the source aspect ratio (16:9, 9:16 vertical, etc.) while keeping Super 8 720p grain, halation, and weave scale:
+Preserve the source aspect ratio (16:9, 9:16 vertical, etc.) with short edge capped by `--resolution` (`720p` default) and proportionally scaled Super 8 grain, halation, and weave:
 
 ```bash
 uv run super8 clip.mp4 --aspect original
@@ -123,9 +134,12 @@ Matches `uv run super8 --help`:
 | `-p`, `--preset {kodachrome,ektachrome,trix}` | `kodachrome` | Film stock preset. |
 | `--fps FPS` | `18` | Output frame rate in frames per second (classic Super 8: `18` or `24`). |
 | `--grain GRAIN` | `1.0` | Film grain intensity multiplier from `0.0` to `2.0`. |
+| `--wear WEAR` | `0.0` | Procedural film wear (sparse dust specks and vertical scratches) intensity from `0.0` to `1.0`. |
+| `--splice-flash {none,start,end,both}` | `none` | Optional overexposure light-leak flash at clip boundaries: `none`, `start`, `end`, or `both`. |
 | `--border` / `--no-border` | `--border` | Include or disable the rounded Super 8 film gate and left sprocket border. |
-| `--audio {vintage,silent,keep}` | `vintage` | Audio treatment: `vintage` (mono band-limited + subtle tape hiss), `silent` (strip audio), or `keep` (AAC re-encode). Silent input videos are handled gracefully. |
-| `--aspect {crop,pillarbox,original}` | `crop` | Aspect ratio handling: `crop` (4:3 center crop), `pillarbox` (4:3 with black bars), or `original` (preserve source aspect ratio with short edge capped at 720p for authentic Super 8 grain/halation scale). |
+| `--audio {vintage,silent,keep}` | `vintage` | Audio treatment mode: `vintage` (mono band-limited + subtle tape hiss), `silent` (strip audio), or `keep` (AAC re-encode). Silent input videos are handled gracefully. |
+| `--resolution {480p,720p,1080p}` | `720p` | Output resolution preset: `480p` (`640x480`), `720p` (`960x720`), or `1080p` (`1440x1080`) for 4:3, or short-edge cap with `--aspect original`. |
+| `--aspect {crop,pillarbox,original}` | `crop` | Output aspect ratio handling: `crop` (4:3 center crop), `pillarbox` (4:3 with black bars), or `original` (preserve source aspect ratio with short edge capped by `--resolution`). |
 | `--crf CRF` | `18` | H.264 Constant Rate Factor (`0`–`51`; lower is higher quality). |
 | `--preview` | off | Render a short 5-second preview clip with `_super8_preview.mp4` default naming. |
 | `--preview-seconds SECONDS` | — | Custom preview duration in seconds (implies `--preview`). |
