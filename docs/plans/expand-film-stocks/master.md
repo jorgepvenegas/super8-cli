@@ -115,9 +115,9 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | c3c5bf4 | [report](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
-| P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | b0182c6 | [report](phases/02-cli-decade-grouping-and-documentation/plan.md) |
-| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 30e87a1 | [report](phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md) |
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4 | 5546659 | [report](phases/01-decade-spanning-film-stock-models-and-filtergraph-engine/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4 | 06bc26b | [report](phases/02-cli-decade-grouping-and-documentation/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4 | 32feba2 | [report](phases/03-web-studio-decade-filter-ui-and-swatch-metadata/plan.md) |
 
 ## 12. Resume brief
 

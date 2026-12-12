@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: 30e87a1
+- Commit: 32feba2
 - Implementation mode: subagent
 - Implemented by: P3 implementation subagent (Claude)
 - Implemented at: 2026-12-12
@@ -60,7 +60,7 @@ Out of scope:
 
 ## 5. Entry conditions
 
-- [x] Phase P2 is `done` (`b0182c6`) and working tree is clean on `plan/expand-film-stocks` (untracked `.claude/` ignored) — verify: `git status --short && git branch --show-current`
+- [x] Phase P2 is `done` (`06bc26b`) and working tree is clean on `plan/expand-film-stocks` (untracked `.claude/` ignored) — verify: `git status --short && git branch --show-current`
 - [x] Baseline checks pass (`171 passed`) — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 - [x] Phase plan revalidated against current master version (`6`)
 - [x] User approved this phase plan (yolo authorization) — verify: `Approved by` is set and status is `ready`

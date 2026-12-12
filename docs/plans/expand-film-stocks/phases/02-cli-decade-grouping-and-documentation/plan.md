@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: b0182c6
+- Commit: 06bc26b
 - Implementation mode: subagent
 - Implemented by: subagent (P2 worker)
 - Implemented at: 2026-12-12
@@ -53,7 +53,7 @@ Out of scope:
 
 ## 5. Entry conditions
 
-- [x] Phase P1 is `done` (`c3c5bf4`) and working tree is clean on `plan/expand-film-stocks` — verify: `git status --short && git branch --show-current`
+- [x] Phase P1 is `done` (`5546659`) and working tree is clean on `plan/expand-film-stocks` — verify: `git status --short && git branch --show-current`
 - [x] Baseline checks pass (`169 passed`) — verify: `uv run ruff format --check . && uv run ruff check . && uv run mypy src tests && uv run pytest`
 - [x] Phase plan revalidated against current master version (`6`)
 - [x] User approved this phase plan — verify: `Approved by` is set and status is `ready`
