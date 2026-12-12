@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user (yolo)
 - Approved at: 2026-12-12
-- Commit: 58f6e18
+- Commit: 4ec86f4
 - Implementation mode: subagent
 - Implemented by: p3-launcher-worker
 - Implemented at: 2026-12-12
@@ -55,7 +55,7 @@ Out of scope:
 
 ## 4. Entry conditions
 
-- [x] Working tree is clean on branch `plan/super8-web-ui` with P1 and P2 closed (`f1c6e3c`, `f5aeb69`, `f5ef623`) — verify: `git branch --show-current && git status --short` (`plan/super8-web-ui`; only coordinator `in_progress` edits in `master.md` and `plan.md`)
+- [x] Working tree is clean on branch `plan/super8-web-ui` with P1 and P2 closed (`6cd7613`, `3c67401`, `f5ef623`) — verify: `git branch --show-current && git status --short` (`plan/super8-web-ui`; only coordinator `in_progress` edits in `master.md` and `plan.md`)
 - [x] Baseline checks pass before edits — verify: `uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest` (30 files formatted, ruff clean, mypy clean across 21 files, 107 passed)
 - [x] Phase plan revalidated against current master version (`Master version: 7`)
 - [x] User approved this phase plan (via yolo authorization) — verify: `Approved by` is set and status is `ready` (marked `in_progress` by coordinator)
@@ -175,6 +175,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | P3-D1 | macOS Seatbelt agent sandbox permits `socket.bind(("127.0.0.1", 0))` for `uvicorn`, but blocks outbound TCP `socket.connect(("127.0.0.1", port))` with `Errno 1 Operation not permitted`, so `test_live_uvicorn_http_smoke` requires `BypassSandbox: true` inside this sandbox (runs normally in unsandboxed local/CI environments). | note | P3 | Recorded in P3 closeout; kept full live HTTP smoke test intact without weakening or skipping it. |
 
-**Master updates written:** Master version bumped to 8; added L4 to Discovery ledger; checked off D5 and D6; resolved R4; recorded commit 58f6e18 and P3 closeout history; marked master complete and updated Resume brief.
+**Master updates written:** Master version bumped to 8; added L4 to Discovery ledger; checked off D5 and D6; resolved R4; recorded commit 4ec86f4 and P3 closeout history; marked master complete and updated Resume brief.
 **Next-phase updates written:** none (final phase)
 **Remaining work and handoff:** None. Coordinator to record the P3 commit hash, close P3, and complete the master plan.

@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: f5aeb69
+- Commit: 3c67401
 - Implementation mode: subagent
 - Implemented by: p2-ui-worker
 - Implemented at: 2026-12-12
@@ -58,7 +58,7 @@ Out of scope:
 
 ## 4. Entry conditions
 
-- [x] Working tree is clean on branch `plan/super8-web-ui` with P1 closed (`f1c6e3c` / `69308ad`) — verify: `git branch --show-current && git status --short`
+- [x] Working tree is clean on branch `plan/super8-web-ui` with P1 closed (`6cd7613` / `69308ad`) — verify: `git branch --show-current && git status --short`
 - [x] Baseline checks pass before edits — verify: `uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
 - [x] Phase plan revalidated against current master version (`Master version: 6`)
 - [x] User approved this phase plan — verify: `Approved by` is set and status is `ready`
@@ -204,6 +204,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 |---|---|---|---|---|
 | D-P2-1 | `node` is not installed on `PATH` in this macOS workspace; macOS built-in JavaScriptCore (`/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`) is available and validates `app.js` syntax when `node` is absent. | note | P2, P3 | Implemented `node --check` with `jsc` fallback in `tests/test_web_ui.py` so JS syntax verification runs locally without skipping while remaining portable to environments with `node`. |
 
-**Master updates written:** Master version bumped to 7; added L3 to Discovery ledger; checked off D4; recorded commit f5aeb69 and P2 closeout history; updated Resume brief for P3.
+**Master updates written:** Master version bumped to 7; added L3 to Discovery ledger; checked off D4; recorded commit 3c67401 and P2 closeout history; updated Resume brief for P3.
 **Next-phase updates written:** P3 plan to be written next with L1 and L3 applied.
 **Remaining work and handoff:** Phase P2 is complete and pushed on `plan/super8-web-ui`; ready for coordinator closeout and Phase P3 (UI Launcher, Core Isolation, and Docs).

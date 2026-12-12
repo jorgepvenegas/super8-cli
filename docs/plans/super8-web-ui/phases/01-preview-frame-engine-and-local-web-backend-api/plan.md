@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: user
 - Approved at: 2026-12-12
-- Commit: f1c6e3c
+- Commit: 6cd7613
 - Implementation mode: subagent
 - Implemented by: p1-backend-worker
 - Implemented at: 2026-12-12
@@ -217,6 +217,6 @@ Fill at the end of every implementation session. Do not mark the phase done unti
 | N1 | `starlette==1.10.0` (resolved via `fastapi==0.168.0`) emits `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead.` during `pytest`. | note | P2, P3 | Recorded in P1 closeout; tests pass cleanly and future phases may optionally switch `httpx` to `httpx2` if desired. |
 | N2 | FFmpeg 9.0.2 single-frame JPEG output works cleanly with zero warnings when passing `-f image2 -update 1` alongside `-frames:v 1 -c:v mjpeg -q:v 3`. | note | P1 | Applied directly in `build_preview_frame_command` and verified with real FFmpeg tests. |
 
-**Master updates written:** Master version bumped to 6; added L1 and L2 to Discovery ledger; checked off D1, D2, D3; resolved R1, R2, R3; recorded commit f1c6e3c and P1 closeout history; updated Resume brief for P2.
+**Master updates written:** Master version bumped to 6; added L1 and L2 to Discovery ledger; checked off D1, D2, D3; resolved R1, R2, R3; recorded commit 6cd7613 and P1 closeout history; updated Resume brief for P2.
 **Next-phase updates written:** P2 plan to be written next with L1 and L2 applied.
 **Remaining work and handoff:** P1 is complete. Next phases: P2 (self-contained static HTML/CSS/JS studio UI served from `src/super8/web/static/` by `create_app()`) and P3 (dedicated `super8-ui` launcher script, zero-dependency core isolation verification without `[ui]`, and `README.md` documentation).

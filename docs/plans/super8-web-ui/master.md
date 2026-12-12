@@ -127,9 +127,9 @@ Every row must have an `Affects` value: `all`, one phase ID, or a comma-separate
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | f1c6e3c | [report](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
-| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | f5aeb69 | [report](phases/02-interactive-local-web-ui/plan.md) |
-| P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 58f6e18 | [report](phases/03-ui-launcher-core-isolation-and-docs/plan.md) |
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 6cd7613 | [report](phases/01-preview-frame-engine-and-local-web-backend-api/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 3c67401 | [report](phases/02-interactive-local-web-ui/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5 | 4ec86f4 | [report](phases/03-ui-launcher-core-isolation-and-docs/plan.md) |
 
 ## 12. Resume brief
 
