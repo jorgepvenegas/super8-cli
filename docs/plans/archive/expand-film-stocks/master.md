@@ -9,7 +9,7 @@
 - Mode: yolo
 - Mode authorized by: user, 2026-12-12
 - Owner: coordinator
-- Plan directory: `docs/plans/expand-film-stocks`
+- Plan directory: `docs/plans/archive/expand-film-stocks`
 - Branch: `plan/expand-film-stocks`
 - History: per-phase
 
