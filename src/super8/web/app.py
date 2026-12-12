@@ -30,6 +30,7 @@ from super8.models import (
     FilmStock,
     Resolution,
     SpliceFlashMode,
+    presets_by_decade,
 )
 from super8.pipeline import render_preview_frame, render_video
 from super8.web.jobs import (
@@ -154,6 +155,7 @@ def create_app(
             defaults=RenderSettingsModel(),
             options={
                 "stocks": [member.value for member in FilmStock],
+                "decades": [decade.value for decade in presets_by_decade()],
                 "resolutions": [member.value for member in Resolution],
                 "audio_modes": [member.value for member in AudioMode],
                 "aspect_modes": [member.value for member in AspectMode],

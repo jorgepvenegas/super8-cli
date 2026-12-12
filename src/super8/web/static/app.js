@@ -1,6 +1,8 @@
 const DEBOUNCE_MS = 140;
 const JOB_POLL_INTERVAL_MS = 400;
 
+const SWATCH_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
 const FALLBACK_DEFAULTS = {
   stock: "kodachrome",
   fps: 18,
@@ -16,6 +18,8 @@ const FALLBACK_DEFAULTS = {
 
 const state = {
   presets: [],
+  decades: [],
+  activeDecade: "all",
   defaults: { ...FALLBACK_DEFAULTS },
   clip: null,
   settings: { ...FALLBACK_DEFAULTS },
@@ -94,6 +98,7 @@ const el = {
   copyCliBtn: document.getElementById("copy-cli-btn"),
   copyFfmpegBtn: document.getElementById("copy-ffmpeg-btn"),
 
+  decadeFilter: document.getElementById("decade-filter"),
   stockCards: document.getElementById("stock-cards"),
   resetDefaultsBtn: document.getElementById("reset-defaults-btn"),
   fpsInput: document.getElementById("fps-input"),
@@ -229,9 +234,15 @@ function renderStockCards() {
     button.className = "stock-card";
     button.setAttribute("role", "radio");
     button.dataset.stock = preset.stock;
+    button.dataset.decade = preset.decade;
 
     const swatch = document.createElement("span");
-    swatch.className = `stock-swatch stock-swatch-${preset.stock}`;
+    swatch.className = "stock-swatch";
+    const swatchColors = Array.isArray(preset.swatch_colors) ? preset.swatch_colors : [];
+    if (swatchColors.length === 3 && swatchColors.every((color) => SWATCH_COLOR_PATTERN.test(color))) {
+      const [top, middle, bottom] = swatchColors;
+      swatch.style.background = `linear-gradient(180deg, ${top} 0%, ${middle} 55%, ${bottom} 100%)`;
+    }
     swatch.setAttribute("aria-hidden", "true");
 
     const body = document.createElement("span");
@@ -252,7 +263,11 @@ function renderStockCards() {
     desc.className = "stock-card-desc";
     desc.textContent = preset.description;
 
-    header.append(name, tag);
+    const decadeBadge = document.createElement("span");
+    decadeBadge.className = "stock-card-decade";
+    decadeBadge.textContent = preset.decade;
+
+    header.append(name, tag, decadeBadge);
     body.append(header, desc);
     button.append(swatch, body);
 
@@ -269,6 +284,37 @@ function renderStockCards() {
   }
   el.stockCards.replaceChildren(fragment);
   syncStockSelection();
+  syncDecadeFilter();
+}
+
+function renderDecadeFilter() {
+  const fragment = document.createDocumentFragment();
+  for (const decade of ["all", ...state.decades]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pill-btn";
+    button.setAttribute("role", "radio");
+    button.dataset.decade = decade;
+    button.textContent = decade === "all" ? "All" : decade;
+    button.addEventListener("click", () => {
+      state.activeDecade = decade;
+      syncDecadeFilter();
+    });
+    fragment.append(button);
+  }
+  el.decadeFilter.replaceChildren(fragment);
+  syncDecadeFilter();
+}
+
+function syncDecadeFilter() {
+  for (const pill of el.decadeFilter.querySelectorAll(".pill-btn")) {
+    const active = pill.dataset.decade === state.activeDecade;
+    pill.classList.toggle("is-active", active);
+    pill.setAttribute("aria-checked", String(active));
+  }
+  for (const card of el.stockCards.querySelectorAll(".stock-card")) {
+    card.hidden = state.activeDecade !== "all" && card.dataset.decade !== state.activeDecade;
+  }
 }
 
 function syncStockSelection() {
@@ -1036,6 +1082,11 @@ function bindEvents() {
 
   el.resetDefaultsBtn.addEventListener("click", () => {
     state.settings = { ...state.defaults };
+    const defaultPreset = state.presets.find((preset) => preset.stock === state.defaults.stock);
+    if (defaultPreset && state.activeDecade !== "all" && defaultPreset.decade !== state.activeDecade) {
+      state.activeDecade = "all";
+      syncDecadeFilter();
+    }
     syncControlsFromState();
     onSettingsChanged({ visualFrame: true });
   });
@@ -1080,6 +1131,8 @@ async function bootstrap() {
       }
     }
 
+    state.decades = Array.isArray(data.options?.decades) ? data.options.decades : [];
+    renderDecadeFilter();
     renderStockCards();
     syncControlsFromState();
   } catch (err) {

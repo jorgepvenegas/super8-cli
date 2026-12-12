@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from super8.cli import build_parser
 from super8.errors import FFmpegExecutionError
 from super8.ffmpeg import probe_media, run_ffmpeg
-from super8.models import AspectMode, FilmStock
+from super8.models import STOCK_PRESETS, AspectMode, FilmDecade, FilmStock
 from super8.web import create_app
 from super8.web.workspace import WorkspaceManager
 
@@ -117,6 +117,12 @@ def test_root_and_presets_metadata() -> None:
         stocks = [item["stock"] for item in payload["presets"]]
         assert stocks == [stock.value for stock in FilmStock]
         preset_by_stock = {item["stock"]: item for item in payload["presets"]}
+        for stock, preset in STOCK_PRESETS.items():
+            item = preset_by_stock[stock.value]
+            assert item["decade"] == preset.decade.value
+            assert item["swatch_colors"] == list(preset.swatch_colors)
+            assert len(item["swatch_colors"]) == 3
+        assert payload["options"]["decades"] == [decade.value for decade in FilmDecade]
         assert preset_by_stock["kodachrome"]["monochrome"] is False
         assert preset_by_stock["ektachrome"]["monochrome"] is False
         assert preset_by_stock["trix"]["monochrome"] is True

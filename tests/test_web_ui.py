@@ -138,6 +138,7 @@ def test_serves_static_studio_html_css_js_and_health_without_external_cdns() -> 
             "preview-start",
             "preview-duration",
             "render-preview-btn",
+            "decade-filter",
             "stock-cards",
             "fps-input",
             "grain-slider",
@@ -171,6 +172,8 @@ def test_serves_static_studio_html_css_js_and_health_without_external_cdns() -> 
         assert css_resp.headers["content-type"].startswith("text/css")
         assert len(css_resp.text.strip()) > 0
         assert "http://" not in css_resp.text
+        for stock in FilmStock:
+            assert f".stock-swatch-{stock.value}" not in css_resp.text
         assert "https://" not in css_resp.text
 
         js_resp = client.get("/static/app.js")
@@ -192,6 +195,11 @@ def test_app_js_routes_dom_ids_and_security_hygiene() -> None:
     assert "insertAdjacentHTML" not in js
     assert "AbortController" in js
     assert "URL.revokeObjectURL" in js
+
+    # Swatches and decade pills are data-driven from /api/presets.
+    assert "swatch_colors" in js
+    assert "options?.decades" in js
+    assert 'getElementById("decade-filter")' in js
 
     # Changing resolution must invalidate the aspect-matched original frame cache key.
     original_key_match = re.search(r"const nextOriginalKey\s*=\s*`([^`]+)`", js)

@@ -181,7 +181,7 @@ uv run super8-ui
 With the studio running at `http://127.0.0.1:8000`, you can:
 
 - Drag and drop a local video clip and inspect its probed resolution, frame rate, duration, and audio metadata
-- Switch across 17 film stock presets spanning the 1920s–2010s and tune `resolution`, `fps`, `grain`, `wear`, `splice-flash`, `aspect`, `border`, `audio`, and `crf`
+- Browse 17 film stock presets spanning the 1920s–2010s with decade filter pills and color swatches, then tune `resolution`, `fps`, `grain`, `wear`, `splice-flash`, `aspect`, `border`, `audio`, and `crf`
 - Scrub any timestamp and compare the styled Super 8 frame against the aspect-matched original using a before/after split slider
 - Render and play a short preview MP4 clip in the browser
 - Copy the equivalent `super8` CLI command or raw `--dry-run` FFmpeg command
