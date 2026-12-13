@@ -110,9 +110,12 @@ export function grainFor(preset: StockPreset, grain: number): GrainSettings {
 /** Mirrors `_build_flicker_filter`: eq brightness (0-1 scale) at time `t`. */
 export function flickerBrightness(flickerStrength: number, t: number): number {
   if (flickerStrength <= 0) return 0;
-  const amp1 = printed(0.012 * flickerStrength, 3);
-  const amp2 = printed(0.008 * flickerStrength, 3);
-  return amp1 * Math.sin(2 * Math.PI * t * 6.3) + amp2 * Math.sin(2 * Math.PI * t * 11.1);
+  const { amplitude1, frequency1, amplitude2, frequency2 } = engine.flicker;
+  const amp1 = printed(amplitude1 * flickerStrength, 3);
+  const amp2 = printed(amplitude2 * flickerStrength, 3);
+  return (
+    amp1 * Math.sin(2 * Math.PI * t * frequency1) + amp2 * Math.sin(2 * Math.PI * t * frequency2)
+  );
 }
 
 /** The vignette angle as the CLI prints it (radians). */

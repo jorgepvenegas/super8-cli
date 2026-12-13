@@ -3,11 +3,11 @@
 - Plan ID: `browser-local-super-8-studio`
 - Phase: P3
 - Plan version: 1
-- Validated against master version: 23
-- Status: in_progress
+- Validated against master version: 27
+- Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 46aad1d
 - Implementation mode: subagent
 - Implemented by: p3-worker
 - Implemented at: 2026-12-12
@@ -155,6 +155,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L6 | AAC encodes only in a secure context; Safari unchecked | S3 adds `pickAudioCodec` with the C10 fallback; A5 tests the selection |
 | L11 | Audio must use `previewWindow` and be added before `output.start()` | S3 trims to `previewWindow` and adds the track before `start()`; A3 checks the preview duration |
 | L13 | Unmodelled FFmpeg video details | Not applicable to audio; no change |
+| L16 | TS mono downmix at 1/sqrt(n) | Found and applied during this phase; A4 passes at 0.09 dB |
 
 ## 9. Code standards check
 

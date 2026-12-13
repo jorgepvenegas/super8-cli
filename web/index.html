@@ -7,51 +7,431 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:"
     />
-    <title>Super 8 Studio spike</title>
+    <title>Super 8 Studio</title>
   </head>
   <body>
-    <main>
-      <h1>Super 8 Studio spike</h1>
-      <p id="unsupported" hidden></p>
-      <form id="controls">
-        <label>Video <input id="file" type="file" accept="video/*" /></label>
-        <label
-          >Stock
-          <select id="stock"></select
-        ></label>
-        <label
-          >Resolution
-          <select id="resolution"></select
-        ></label>
-        <label
-          >Aspect
-          <select id="aspect"></select
-        ></label>
-        <label>FPS <input id="fps" type="number" min="1" step="1" /></label>
-        <label>Grain <input id="grain" type="number" min="0" max="2" step="0.1" /></label>
-        <label>Wear <input id="wear" type="number" min="0" max="1" step="0.1" /></label>
-        <label
-          >Splice flash
-          <select id="splice-flash"></select
-        ></label>
-        <label
-          >Audio
-          <select id="audio"></select
-        ></label>
-        <label>Border <input id="border" type="checkbox" /></label>
-        <label
-          >Preview start (s) <input id="preview-start" type="number" min="0" step="0.1"
-        /></label>
-        <label
-          >Preview length (s)
-          <input id="preview-seconds" type="number" min="0" step="0.1" placeholder="all"
-        /></label>
-        <button id="render" type="submit" disabled>Render</button>
-      </form>
-      <p id="progress" role="status"></p>
-      <p id="audio-note" role="status"></p>
-      <a id="download" hidden>Download MP4</a>
-    </main>
+    <div class="studio-shell">
+      <header class="studio-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+              <rect
+                x="2"
+                y="3"
+                width="24"
+                height="22"
+                rx="4"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <rect x="4.5" y="10.5" width="3.5" height="7" rx="1" fill="currentColor" />
+              <rect
+                x="10.5"
+                y="6.5"
+                width="12.5"
+                height="15"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.6"
+              />
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1>Super 8 Studio</h1>
+            <p class="brand-subtitle">Private film lab. Your video never leaves this device.</p>
+          </div>
+        </div>
+
+        <div id="clip-summary" class="clip-summary" hidden>
+          <div class="clip-meta-group">
+            <span id="clip-filename" class="clip-filename" title=""></span>
+            <div class="clip-badges">
+              <span id="clip-resolution" class="meta-pill"></span>
+              <span id="clip-fps" class="meta-pill"></span>
+              <span id="clip-duration" class="meta-pill"></span>
+              <span id="clip-audio" class="meta-pill"></span>
+              <span id="output-dimensions" class="meta-pill meta-pill-accent"></span>
+            </div>
+          </div>
+          <div class="clip-actions">
+            <button id="replace-clip-btn" type="button" class="btn btn-secondary btn-sm">
+              Replace Clip
+            </button>
+            <button id="clear-clip-btn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner" role="alert" aria-live="assertive" hidden>
+        <div class="error-banner-body">
+          <strong class="error-banner-title">Error</strong>
+          <p id="error-message" class="error-banner-message"></p>
+        </div>
+        <button
+          id="error-dismiss"
+          type="button"
+          class="btn btn-ghost btn-sm"
+          aria-label="Dismiss error"
+        >
+          Dismiss
+        </button>
+      </div>
+
+      <p id="unsupported" class="error-banner" role="alert" hidden></p>
+
+      <input
+        id="file-input"
+        type="file"
+        accept="video/*,.mp4,.mov,.mkv,.webm,.m4v"
+        class="sr-only"
+        aria-label="Choose a local video file"
+      />
+
+      <section id="upload-section" class="upload-section" aria-label="Upload local video clip">
+        <div
+          id="upload-dropzone"
+          class="upload-dropzone"
+          role="button"
+          tabindex="0"
+          aria-describedby="upload-hint"
+        >
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <rect
+                x="6"
+                y="9"
+                width="36"
+                height="30"
+                rx="5"
+                stroke="currentColor"
+                stroke-width="2.2"
+              />
+              <rect x="10" y="19" width="4.5" height="10" rx="1.2" fill="currentColor" />
+              <path
+                d="M27 29V18M27 18L22.5 22.5M27 18L31.5 22.5"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <h2>Drop a local video clip to enter the darkroom</h2>
+          <p id="upload-hint" class="dropzone-hint">
+            MP4, MOV, MKV, WebM and M4V. The clip is processed in this browser and is never
+            uploaded.
+          </p>
+          <div class="dropzone-actions">
+            <button id="choose-file-btn" type="button" class="btn btn-primary">
+              Choose Video File
+            </button>
+          </div>
+          <p id="upload-status" class="upload-status" aria-live="polite" hidden></p>
+        </div>
+      </section>
+
+      <main id="studio-workspace" class="studio-workspace" hidden>
+        <div class="stage-column">
+          <section class="panel viewport-panel" aria-label="Preview viewport">
+            <div class="panel-header viewport-header">
+              <div class="tab-bar" role="tablist" aria-label="Preview mode">
+                <button
+                  id="tab-still"
+                  type="button"
+                  role="tab"
+                  class="tab-btn is-active"
+                  aria-selected="true"
+                  aria-controls="panel-still"
+                  data-tab="still"
+                >
+                  Before / After Still
+                </button>
+                <button
+                  id="tab-clip"
+                  type="button"
+                  role="tab"
+                  class="tab-btn"
+                  aria-selected="false"
+                  aria-controls="panel-clip"
+                  data-tab="clip"
+                >
+                  Short Preview Clip
+                </button>
+              </div>
+              <div id="still-loading" class="loading-pill" role="status" aria-live="polite" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Developing frame…</span>
+              </div>
+            </div>
+
+            <div id="panel-still" class="tab-panel" role="tabpanel" aria-labelledby="tab-still">
+              <div id="split-viewport" class="split-viewport">
+                <div id="still-stage" class="still-stage" style="--split: 50%">
+                  <canvas
+                    id="original-frame"
+                    class="frame-layer frame-original"
+                    role="img"
+                    aria-label="Original aspect-matched video frame"
+                  ></canvas>
+                  <canvas
+                    id="styled-frame"
+                    class="frame-layer frame-styled"
+                    role="img"
+                    aria-label="Super 8 styled video frame"
+                  ></canvas>
+                  <span class="frame-tag frame-tag-left">Original</span>
+                  <span class="frame-tag frame-tag-right">Super 8</span>
+                  <div id="split-divider" class="split-divider" aria-hidden="true">
+                    <div class="split-handle">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
+                        <path
+                          d="M7.5 6L3.5 10L7.5 14M12.5 6L16.5 10L12.5 14"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <p id="still-empty-note" class="viewport-placeholder">
+                  Load a clip to compare Original vs. Super 8 frames.
+                </p>
+              </div>
+
+              <div class="scrubber-grid">
+                <div class="slider-control">
+                  <div class="slider-label-row">
+                    <label for="timestamp-slider">Frame Timestamp</label>
+                    <span id="timestamp-readout" class="mono-badge">00:00.00 / 00:00.00</span>
+                  </div>
+                  <input
+                    id="timestamp-slider"
+                    type="range"
+                    min="0"
+                    max="0"
+                    step="0.05"
+                    value="0"
+                    disabled
+                  />
+                </div>
+
+                <div class="slider-control split-control">
+                  <div class="slider-label-row">
+                    <label for="split-slider">Before / After Split</label>
+                    <span id="split-readout" class="mono-badge">50%</span>
+                  </div>
+                  <input id="split-slider" type="range" min="0" max="100" step="1" value="50" />
+                </div>
+              </div>
+            </div>
+
+            <div
+              id="panel-clip"
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby="tab-clip"
+              hidden
+            >
+              <div class="video-viewport">
+                <video
+                  id="preview-video"
+                  class="preview-video"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  hidden
+                ></video>
+                <div id="preview-clip-empty" class="viewport-placeholder">
+                  <p>
+                    Render a short MP4 snippet to audition motion, gate weave, flicker, and audio.
+                  </p>
+                </div>
+              </div>
+
+              <div class="preview-clip-controls">
+                <div class="inline-field">
+                  <label for="preview-start">Start (s)</label>
+                  <div class="input-with-action">
+                    <input id="preview-start" type="number" min="0" step="0.1" value="0" />
+                    <button
+                      id="sync-preview-start-btn"
+                      type="button"
+                      class="btn btn-ghost btn-xs"
+                      title="Copy current still timestamp"
+                    >
+                      Use Frame
+                    </button>
+                  </div>
+                </div>
+
+                <div class="inline-field">
+                  <div class="slider-label-row">
+                    <label for="preview-duration">Duration</label>
+                    <span id="preview-duration-readout" class="mono-badge">4.0s</span>
+                  </div>
+                  <input
+                    id="preview-duration"
+                    type="range"
+                    min="0.5"
+                    max="15"
+                    step="0.5"
+                    value="4"
+                  />
+                </div>
+
+                <div class="preview-clip-action">
+                  <button id="render-preview-btn" type="button" class="btn btn-primary">
+                    Render Preview Clip
+                  </button>
+                </div>
+              </div>
+              <p id="preview-clip-meta" class="helper-text" role="status" aria-live="polite"></p>
+              <a
+                id="download-preview"
+                class="btn btn-secondary btn-sm"
+                download="super8-preview.mp4"
+                hidden
+                >Download preview</a
+              >
+            </div>
+          </section>
+        </div>
+
+        <aside class="controls-column" aria-label="Film stock and render controls">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Film Stock</h2>
+              <button id="reset-defaults-btn" type="button" class="btn btn-ghost btn-xs">
+                Reset Defaults
+              </button>
+            </div>
+            <div
+              id="decade-filter"
+              class="decade-filter"
+              role="radiogroup"
+              aria-label="Filter film stocks by decade"
+            ></div>
+            <div
+              id="stock-cards"
+              class="stock-cards"
+              role="radiogroup"
+              aria-label="Film stock preset"
+            ></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Camera &amp; Lab Controls</h2>
+            </div>
+
+            <div class="control-group">
+              <div class="slider-label-row">
+                <label for="fps-input">Frame Rate (fps)</label>
+                <div class="pill-group" role="group" aria-label="Common Super 8 frame rates">
+                  <button type="button" class="pill-btn is-active" data-fps-preset="18">
+                    18 fps
+                  </button>
+                  <button type="button" class="pill-btn" data-fps-preset="24">24 fps</button>
+                </div>
+              </div>
+              <input id="fps-input" type="number" min="1" max="120" step="1" value="18" />
+            </div>
+
+            <div class="control-group">
+              <div class="slider-label-row">
+                <label for="grain-slider">Film Grain</label>
+                <span id="grain-value" class="mono-badge">1.00</span>
+              </div>
+              <input id="grain-slider" type="range" step="0.05" />
+            </div>
+
+            <div class="control-group">
+              <div class="slider-label-row">
+                <label for="wear-slider">Film Wear</label>
+                <span id="wear-value" class="mono-badge">0.00</span>
+              </div>
+              <input id="wear-slider" type="range" step="0.05" />
+              <p class="helper-text">
+                Sparse procedural dust specks and vertical scratches (0.00 = off).
+              </p>
+            </div>
+
+            <div class="control-group">
+              <label for="splice-flash-select">Splice Flash</label>
+              <select id="splice-flash-select"></select>
+            </div>
+
+            <div class="control-group">
+              <label for="resolution-select">Output Resolution</label>
+              <select id="resolution-select"></select>
+            </div>
+
+            <div class="control-group">
+              <label for="aspect-select">Aspect Ratio</label>
+              <select id="aspect-select"></select>
+            </div>
+
+            <div class="control-group toggle-group">
+              <label for="border-toggle" class="toggle-label">
+                <span>Film Gate &amp; Sprocket Border</span>
+                <span class="helper-text">Rounded 4:3 aperture with left perforation</span>
+              </label>
+              <label class="switch">
+                <input id="border-toggle" type="checkbox" checked />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="control-group">
+              <label for="audio-select">Audio Treatment</label>
+              <select id="audio-select"></select>
+              <p id="audio-hint" class="helper-text" hidden>
+                Source clip has no audio track; rendered output will be silent.
+              </p>
+            </div>
+          </section>
+
+          <section class="panel export-panel" aria-label="Export the full MP4">
+            <div class="panel-header">
+              <h2>Export</h2>
+              <span id="render-status-badge" class="status-badge status-idle">Idle</span>
+            </div>
+            <p id="export-filename" class="helper-text mono-text">Output: —</p>
+            <progress
+              id="export-progress"
+              class="export-progress"
+              max="1"
+              value="0"
+              hidden
+              aria-label="Export progress"
+            ></progress>
+            <p id="render-status-text" class="render-status-text" role="status" aria-live="polite">
+              Ready to export the full Super 8 MP4.
+            </p>
+            <p id="audio-note" class="helper-text" role="status" aria-live="polite"></p>
+            <div class="export-actions">
+              <button id="render-full-btn" type="button" class="btn btn-primary btn-block">
+                Export MP4
+              </button>
+              <button
+                id="cancel-export-btn"
+                type="button"
+                class="btn btn-secondary btn-block"
+                hidden
+              >
+                Cancel
+              </button>
+              <a id="download-mp4-btn" class="btn btn-success btn-block" hidden download>
+                Download MP4
+              </a>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

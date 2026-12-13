@@ -1,4 +1,4 @@
-import { engine, type AspectMode } from './presets';
+import { engine, type AspectMode, type WeaveAxis } from './presets';
 
 export type Rotation = 0 | 90 | 180 | 270;
 
@@ -63,10 +63,10 @@ const evenFloor = (value: number) => value & ~1;
 export function weaveOffset(weave: Weave, t: number): [number, number] {
   const { amplitude, margin } = weave;
   if (margin === 0) return [0, 0];
-  const x =
-    margin + amplitude * Math.sin(2 * Math.PI * t * 1.7 + 0.4 * Math.sin(2 * Math.PI * t * 0.37));
-  const y =
-    margin + amplitude * Math.cos(2 * Math.PI * t * 2.3 + 0.5 * Math.sin(2 * Math.PI * t * 0.53));
+  const axis = ({ frequency, depth, modulation_frequency }: WeaveAxis) =>
+    2 * Math.PI * t * frequency + depth * Math.sin(2 * Math.PI * t * modulation_frequency);
+  const x = margin + amplitude * Math.sin(axis(engine.weave.x));
+  const y = margin + amplitude * Math.cos(axis(engine.weave.y));
   const clip = (v: number) => evenFloor(Math.min(2 * margin, Math.max(0, roundHalfEven(v))));
   return [clip(x), clip(y)];
 }

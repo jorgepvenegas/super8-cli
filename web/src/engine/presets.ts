@@ -51,6 +51,13 @@ export type DustSpec = [number, number, number, number, number, number, string, 
 /** [colour as 0xRRGGBB text, alpha] */
 export type FlashBand = [string, number];
 
+/** One axis of the weave crop: `sin|cos(2*PI*t*frequency + depth*sin(2*PI*t*modulation_frequency))`. */
+export interface WeaveAxis {
+  frequency: number;
+  depth: number;
+  modulation_frequency: number;
+}
+
 export interface EngineConstants {
   resolutions: Record<string, [number, number]>;
   aspect_modes: AspectMode[];
@@ -76,6 +83,9 @@ export interface EngineConstants {
   sprocket_aspect_ratio: number;
   scratch_tracks: ScratchTrack[];
   dust_specs: DustSpec[];
+  /** Amplitudes are per unit of `flicker_strength`, in eq brightness (0-1) units. */
+  flicker: { amplitude1: number; frequency1: number; amplitude2: number; frequency2: number };
+  weave: { x: WeaveAxis; y: WeaveAxis };
   splice_flash: { duration: number; color_bands: FlashBand[]; mono_bands: FlashBand[] };
 }
 

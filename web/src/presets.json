@@ -1395,6 +1395,24 @@
         0.6
       ]
     ],
+    "flicker": {
+      "amplitude1": 0.012,
+      "frequency1": 6.3,
+      "amplitude2": 0.008,
+      "frequency2": 11.1
+    },
+    "weave": {
+      "x": {
+        "frequency": 1.7,
+        "depth": 0.4,
+        "modulation_frequency": 0.37
+      },
+      "y": {
+        "frequency": 2.3,
+        "depth": 0.5,
+        "modulation_frequency": 0.53
+      }
+    },
     "splice_flash": {
       "duration": 0.28,
       "color_bands": [

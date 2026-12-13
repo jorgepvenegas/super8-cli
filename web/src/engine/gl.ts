@@ -263,6 +263,10 @@ export interface LookRenderer {
   canvas: OffscreenCanvas;
   /** Draws one output frame: `frame` is the decoded source image, `frameLook` its per-time look. */
   draw(frame: TexImageSource, frameLook: FrameLook, frameIndex: number): void;
+  /** Draws `frame` framed like `draw` (same size, aspect, no weave) but with no look applied. */
+  drawOriginal(frame: TexImageSource): void;
+  /** Releases the GPU context; the renderer cannot draw afterwards. */
+  dispose(): void;
 }
 
 interface Pass {
@@ -301,7 +305,7 @@ export function createLookRenderer(
 ): LookRenderer {
   const { width, height } = look;
   const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('webgl2', { preserveDrawingBuffer: true });
+  const context = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
   if (!context) throw new Error('WebGL2 is not available');
   const gl: WebGL2RenderingContext = context;
 
@@ -469,20 +473,33 @@ export function createLookRenderer(
   const wearColors = new Float32Array(MAX_WEAR_BOXES * 4);
   const bandColors = new Float32Array(MAX_BANDS * 4);
 
+  function frameInto(image: TexImageSource, cropX: number, cropY: number): void {
+    gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.useProgram(framePass.program);
+    gl.uniform2f(
+      framePass.uniform('uWindowOffset'),
+      cropX - framing.originX,
+      cropY - framing.originY,
+    );
+    run(framePass, [sourceTexture], framed);
+  }
+
   return {
     canvas,
+    dispose() {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    },
+    drawOriginal(frame) {
+      frameInto(frame, look.weave.margin, look.weave.margin);
+      // The canvas counts rows from the bottom, so the blit flips the top-down target once.
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, framed.framebuffer);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, width, height, 0, height, width, 0, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    },
     draw(frame, frameLook, frameIndex) {
-      gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame);
-      gl.generateMipmap(gl.TEXTURE_2D);
-
-      gl.useProgram(framePass.program);
-      gl.uniform2f(
-        framePass.uniform('uWindowOffset'),
-        frameLook.cropX - framing.originX,
-        frameLook.cropY - framing.originY,
-      );
-      run(framePass, [sourceTexture], framed);
+      frameInto(frame, frameLook.cropX, frameLook.cropY);
       run(unsharpAcross, [framed.texture], blurredAcross);
       run(gradePass, [framed.texture, blurredAcross.texture], graded);
 

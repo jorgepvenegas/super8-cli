@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-12 · master v23 · active · 2/5 phases done
+Updated 2026-12-12 · master v27 · active · 3/5 phases done
 
 ## What this is
 
@@ -12,13 +12,13 @@ Anyone with a recent Chrome, Edge, or Safari can open a statically hosted Super 
 
 - **Done — P1 Browser Render Spike**: A static Vite + TypeScript page decodes a local clip with Mediabunny/WebCodecs, grades it with a WebGL2 Kodachrome shader, and saves a 960x720 18 fps H.264 MP4 entirely in the…
 - **Done — P2 Full Super 8 Look in Shaders**: The browser renders the complete Super 8 look for all 17 stocks and every CLI video option (resolution, aspect crop/pillarbox/original, fps, grain, border, wear, splice flash…
-- **Now — P3 Browser Audio Treatment**: Browser exports carry the same audio treatment as the CLI: - `vintage`: mono 44.1 kHz, 220 Hz high-pass, 4.8 kHz low-pass, compand, and pink-noise hiss, encoded AAC at 128k.
-- **Planned — P4 Private Browser Studio UI**: Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device
+- **Done — P3 Browser Audio Treatment**: Browser exports now carry the CLI's audio treatment.
+- **Now — P4 Private Browser Studio UI**: Replace the spike page with the real studio.
 - **Planned — P5 Retire Server Studio and Deploy Static App**: The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio
 
 ## Needs you
 
-- P3 implementation by worker
+- P4 implementation by worker
 - Risk R1: Safari `AudioEncoder` may lack AAC; the fallback (silent or Opus-in-MP4) must be decided (open)
 - Risk R2: FFmpeg's YUV↔RGB conversion and filter math differ from WebGL, so colors may shift; mitigated by the parity contact sheet and numeric guard (open)
 - Risk R3: Large or long clips may exhaust memory if output is buffered; stream to disk via the File System Access API where available (open)
@@ -27,8 +27,8 @@ Anyone with a recent Chrome, Edge, or Safari can open a statically hosted Super 
 ## Proof
 
 - Definition of done: 0/9 checked. Pending: D1, D2, D3, D4, D5, D6, D7, D8, D9.
-- P2 proof: `cd web && npm run parity` renders the chart through the CLI and the browser for every stock, logs `max per-channel mean absolute difference: 4.25 / 255` (grade-only and with border, grain 0, wear 0, t=0.5 s), and writes `web/parity-out/contact-sheet.png` and `report.json`; `npx playwright test` passes 33 specs including all 17 stocks and the option matrix with ffprobe-checked dimensions, fps and duration.
-- P3 proof: - Verdict: pending
+- P3 proof: `cd web && npx playwright test audio` (9 passed) checks every mode with ffprobe on a stereo fixture and compares vintage with the CLI; `npm test` (115 passed) covers the DSP against analytic and FFmpeg-measured references and the codec selection. A4 measured values below.
+- P4 proof: - Verdict: pending
 
 ## Decisions worth knowing
 
@@ -45,3 +45,4 @@ Anyone with a recent Chrome, Edge, or Safari can open a statically hosted Super 
 - [P1 phase plan](phases/01-browser-render-spike/plan.md)
 - [P2 phase plan](phases/02-full-super-8-look-in-shaders/plan.md)
 - [P3 phase plan](phases/03-browser-audio-treatment/plan.md)
+- [P4 phase plan](phases/04-private-browser-studio-ui/plan.md)

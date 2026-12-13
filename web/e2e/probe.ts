@@ -112,47 +112,90 @@ export interface UiOptions {
   previewSeconds: number;
 }
 
-/** Drives the spike page: sets only the given options, renders `fixture`, and saves the MP4. */
+/** Makes the studio fall back to a download link; Chrome's save dialog cannot be driven. */
+export async function removeSavePicker(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true });
+  });
+}
+
+/** Opens the studio and picks `fixture` through the file input; resolves once a frame is drawn. */
+export async function loadClip(page: Page, fixture: string): Promise<void> {
+  await page.goto('/');
+  // The studio mounts after its chunks load; the stock cards appear once its handlers are wired.
+  await page.locator('.stock-card').first().waitFor({ state: 'attached' });
+  await page.setInputFiles('#file-input', fixturePath(fixture));
+  await page.locator('#still-stage.is-ready').waitFor({ timeout: 60_000 });
+}
+
+/** A hash of the pixels of the canvas `#id`, to tell whether a preview frame changed. */
+export function canvasHash(page: Page, id: string): Promise<string> {
+  return page.evaluate((canvasId) => {
+    const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let hash = 2166136261;
+    for (let i = 0; i < data.length; i++) hash = Math.imul(hash ^ data[i], 16777619) >>> 0;
+    return `${canvas.width}x${canvas.height}:${hash}`;
+  }, id);
+}
+
+/**
+ * Drives the studio: loads `fixture`, sets only the given options, and saves the MP4. A preview
+ * start or length renders the preview clip and saves that; otherwise the full export is saved.
+ */
 export async function renderInBrowser(
   page: Page,
   fixture: string,
   options: Partial<UiOptions>,
   outName: string,
 ): Promise<string> {
-  await page.goto('/');
-  await page.setInputFiles('#file', fixturePath(fixture));
-  const fields: [keyof UiOptions, string][] = [
-    ['stock', '#stock'],
-    ['resolution', '#resolution'],
-    ['aspect', '#aspect'],
-    ['fps', '#fps'],
-    ['grain', '#grain'],
-    ['wear', '#wear'],
-    ['spliceFlash', '#splice-flash'],
-    ['audio', '#audio'],
-    ['previewStart', '#preview-start'],
-    ['previewSeconds', '#preview-seconds'],
+  await removeSavePicker(page);
+  await loadClip(page, fixture);
+  if (options.stock !== undefined) {
+    await page.locator(`.stock-card[data-stock="${options.stock}"]`).click();
+  }
+  const fields: [keyof UiOptions, string, 'select' | 'text'][] = [
+    ['resolution', '#resolution-select', 'select'],
+    ['aspect', '#aspect-select', 'select'],
+    ['spliceFlash', '#splice-flash-select', 'select'],
+    ['audio', '#audio-select', 'select'],
+    ['fps', '#fps-input', 'text'],
+    ['grain', '#grain-slider', 'text'],
+    ['wear', '#wear-slider', 'text'],
   ];
-  for (const [key, selector] of fields) {
+  for (const [key, selector, kind] of fields) {
     const value = options[key];
     if (value === undefined) continue;
-    if (
-      selector === '#stock' ||
-      selector === '#resolution' ||
-      selector === '#aspect' ||
-      selector === '#splice-flash' ||
-      selector === '#audio'
-    ) {
-      await page.selectOption(selector, String(value));
-    } else {
+    if (kind === 'select') await page.selectOption(selector, String(value));
+    else {
       await page.fill(selector, String(value));
+      await page.locator(selector).blur();
     }
   }
-  if (options.border !== undefined) await page.setChecked('#border', options.border);
+  if (options.border !== undefined) {
+    await page.locator('#border-toggle').evaluate((input: HTMLInputElement, checked) => {
+      input.checked = checked;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, options.border);
+  }
 
-  await page.click('#render');
-  await page.locator('#download').waitFor({ state: 'visible', timeout: 120_000 });
-  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  let trigger: string;
+  let link: string;
+  if (options.previewStart !== undefined || options.previewSeconds !== undefined) {
+    await page.click('#tab-clip');
+    if (options.previewStart !== undefined) {
+      await page.fill('#preview-start', String(options.previewStart));
+    }
+    if (options.previewSeconds !== undefined) {
+      await page.fill('#preview-duration', String(options.previewSeconds));
+    }
+    [trigger, link] = ['#render-preview-btn', '#download-preview'];
+  } else {
+    [trigger, link] = ['#render-full-btn', '#download-mp4-btn'];
+  }
+  await page.click(trigger);
+  await page.locator(link).waitFor({ state: 'visible', timeout: 120_000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click(link)]);
   const outPath = fixturePath(outName);
   await download.saveAs(outPath);
   return outPath;

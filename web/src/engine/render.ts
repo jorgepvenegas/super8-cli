@@ -2,7 +2,6 @@ import {
   ALL_FORMATS,
   AudioBufferSource,
   BlobSource,
-  BufferTarget,
   CanvasSource,
   Input,
   Mp4OutputFormat,
@@ -19,7 +18,7 @@ import {
   type SourceGeometry,
 } from './framing';
 import { treatAudio, type TreatedAudio } from './audio';
-import { createLookRenderer } from './gl';
+import { createLookRenderer, type LookRenderer } from './gl';
 import { frameLook, staticLook } from './look';
 import {
   engine,
@@ -29,6 +28,7 @@ import {
   type FilmStock,
   type SpliceFlashMode,
 } from './presets';
+import { bufferSink, type SaveSink } from './save';
 import { pickAudioCodec } from './support';
 
 export interface RenderOptions {
@@ -46,8 +46,16 @@ export interface RenderOptions {
   audio: AudioMode;
 }
 
+export interface RenderProgress {
+  /** Audio is decoded and treated before the first frame, and the MP4 is closed after the last. */
+  phase: 'audio' | 'video' | 'finalizing';
+  /** 0 to 1 within the phase. */
+  fraction: number;
+}
+
 export interface RenderResult {
-  blob: Blob;
+  /** The MP4, or null when it was streamed to the file the sink chose. */
+  blob: Blob | null;
   /** Why the export has no audio or a different codec than AAC; null when audio is as requested. */
   audioNote: string | null;
 }
@@ -169,15 +177,19 @@ async function prepareAudio(
 export async function renderVideo(
   file: File,
   options: RenderOptions,
-  onProgress: (fraction: number) => void,
+  onProgress: (progress: RenderProgress) => void,
   signal?: AbortSignal,
+  sink: SaveSink = bufferSink(),
 ): Promise<RenderResult> {
   validateRenderOptions(options);
   const preset = getPreset(options.stock);
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-  const target = new BufferTarget();
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: sink.fastStart }),
+    target: sink.target,
+  });
   let audioNote: string | null = null;
+  let renderer: LookRenderer | undefined;
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('The file has no video track');
@@ -191,7 +203,7 @@ export async function renderVideo(
     const [width, height] = outputSize(options.resolution, options.aspect, geometry);
     const look = staticLook(preset, options, width, height);
     const framing = framingFor(options.aspect, width, height, look.weave.margin, geometry);
-    const renderer = createLookRenderer(look, framing, geometry);
+    renderer = createLookRenderer(look, framing, geometry);
 
     const firstTimestamp = await track.getFirstTimestamp();
     const clipDuration = (await track.computeDuration()) - firstTimestamp;
@@ -204,12 +216,14 @@ export async function renderVideo(
 
     const source = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH });
     output.addVideoTrack(source, { frameRate: options.fps });
+    if (options.audio !== 'silent') onProgress({ phase: 'audio', fraction: 0 });
     const audio = await prepareAudio(
       input,
       options.audio,
       firstTimestamp + window.start,
       window.duration,
     );
+    signal?.throwIfAborted();
     if (audio.encoder) output.addAudioTrack(audio.encoder.source);
     await output.start();
     if (audio.encoder) await audio.encoder.source.add(audio.encoder.buffer);
@@ -228,15 +242,19 @@ export async function renderVideo(
         await source.add(index / options.fps, 1 / options.fps);
       }
       index += 1;
-      onProgress(index / frameCount);
+      onProgress({ phase: 'video', fraction: index / frameCount });
     }
+    onProgress({ phase: 'finalizing', fraction: 0 });
     await output.finalize();
     audioNote = audio.note;
   } catch (error) {
+    // Aborting the file first keeps a cancelled export from leaving a partial MP4 behind.
+    await sink.discard();
     await output.cancel();
     throw error;
   } finally {
+    renderer?.dispose();
     input.dispose();
   }
-  return { blob: new Blob([target.buffer!], { type: 'video/mp4' }), audioNote };
+  return { blob: sink.result(), audioNote };
 }

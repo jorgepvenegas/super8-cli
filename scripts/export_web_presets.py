@@ -91,6 +91,36 @@ def _audio_chain() -> dict[str, Any]:
     }
 
 
+def _flicker() -> dict[str, float]:
+    """Return the flicker amplitudes (per unit of strength) and frequencies the CLI prints."""
+    text = filtergraph._build_flicker_filter(1.0)
+    assert text is not None
+    found = re.search(
+        r"brightness=([\d.]+)\*sin\(2\*PI\*t\*([\d.]+)\)\+([\d.]+)\*sin\(2\*PI\*t\*([\d.]+)\)", text
+    )
+    assert found is not None, text
+    amp1, freq1, amp2, freq2 = (float(value) for value in found.groups())
+    return {"amplitude1": amp1, "frequency1": freq1, "amplitude2": amp2, "frequency2": freq2}
+
+
+def _weave() -> dict[str, dict[str, float]]:
+    """Return the weave crop's carrier and modulation frequencies and depths the CLI prints."""
+    filters = filtergraph._build_framing_filters(
+        RenderOptions(), STOCK_PRESETS[DEFAULT_STOCK], 640, 480, scale=1.0
+    )
+    crop = next(f for f in filters if f.startswith("crop=") and "x=" in f)
+    axes = {}
+    for axis, trig in (("x", "sin"), ("y", "cos")):
+        found = re.search(
+            rf"{axis}=[\d.]+\+[\d.]+\*{trig}\(2\*PI\*t\*([\d.]+)\+([\d.]+)\*sin\(2\*PI\*t\*([\d.]+)\)\)",
+            crop,
+        )
+        assert found is not None, crop
+        frequency, depth, modulation = (float(value) for value in found.groups())
+        axes[axis] = {"frequency": frequency, "depth": depth, "modulation_frequency": modulation}
+    return axes
+
+
 def build_engine() -> dict[str, Any]:
     """Return the non-stock constants the look depends on, read from the CLI's own modules."""
     defaults = RenderOptions()
@@ -125,6 +155,8 @@ def build_engine() -> dict[str, Any]:
         "sprocket_aspect_ratio": filtergraph._SPROCKET_ASPECT_RATIO,
         "scratch_tracks": _jsonable(filtergraph._SCRATCH_TRACKS),
         "dust_specs": _jsonable(filtergraph._DUST_SPECS),
+        "flicker": _flicker(),
+        "weave": _weave(),
         "splice_flash": {
             "duration": filtergraph._SPLICE_FLASH_DURATION,
             "color_bands": _jsonable(filtergraph._SPLICE_FLASH_COLOR_BANDS),

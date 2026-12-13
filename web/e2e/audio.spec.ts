@@ -67,7 +67,9 @@ for (const audio of ['vintage', 'keep']) {
       `audio-none-${audio}.mp4`,
     );
     expect(probeAudio(out)).toHaveLength(0);
-    await expect(page.locator('#audio-note')).toHaveText('The source has no audio track.');
+    await expect(page.locator('#preview-clip-meta')).toContainText(
+      'The source has no audio track.',
+    );
   });
 }
 

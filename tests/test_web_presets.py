@@ -10,7 +10,7 @@ import pytest
 
 from super8 import filtergraph
 from super8.errors import InvalidOptionError
-from super8.models import RESOLUTION_DIMENSIONS, AudioMode, FilmStock, RenderOptions
+from super8.models import RESOLUTION_DIMENSIONS, STOCK_PRESETS, AudioMode, FilmStock, RenderOptions
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -87,6 +87,31 @@ def test_engine_tables_match_filtergraph_constants() -> None:
     assert isinstance(flash, dict)
     assert flash["duration"] == filtergraph._SPLICE_FLASH_DURATION
     assert flash["color_bands"][0] == ["0xFFF4DC", 0.62]
+
+
+def test_engine_flicker_and_weave_match_the_cli_filter_expressions() -> None:
+    engine = _engine()
+    flicker = engine["flicker"]
+    weave = engine["weave"]
+    assert isinstance(flicker, dict) and isinstance(weave, dict)
+    brightness = filtergraph._build_flicker_filter(2.0)
+    assert brightness is not None
+    assert (
+        f"brightness={2 * flicker['amplitude1']:.3f}*sin(2*PI*t*{flicker['frequency1']:g})"
+        f"+{2 * flicker['amplitude2']:.3f}*sin(2*PI*t*{flicker['frequency2']:g})"
+    ) in brightness
+    preset = STOCK_PRESETS[FilmStock.KODACHROME]
+    crop = next(
+        f
+        for f in filtergraph._build_framing_filters(RenderOptions(), preset, 640, 480, scale=1.0)
+        if f.startswith("crop=") and "x=" in f
+    )
+    for axis, trig in (("x", "sin"), ("y", "cos")):
+        w = weave[axis]
+        assert (
+            f"*{trig}(2*PI*t*{w['frequency']:g}+{w['depth']:g}"
+            f"*sin(2*PI*t*{w['modulation_frequency']:g}))"
+        ) in crop.split(f"{axis}=")[1]
 
 
 def test_changing_a_table_value_makes_check_fail(monkeypatch: pytest.MonkeyPatch) -> None:
