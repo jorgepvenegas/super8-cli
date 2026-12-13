@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  // Parity renders every stock through the CLI as well, so it only runs via `npm run parity`.
+  testIgnore: process.env.PARITY ? [] : /parity\.spec\.ts/,
   globalSetup: './e2e/global-setup.ts',
   timeout: 120_000,
   workers: 1,

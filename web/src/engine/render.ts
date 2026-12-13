@@ -9,15 +9,98 @@ import {
   QUALITY_HIGH,
   VideoSampleSink,
 } from 'mediabunny';
-import { gradeUniforms } from './grade';
-import { createGradeRenderer } from './gl';
-import { getPreset, type FilmStock } from './presets';
+import {
+  framingFor,
+  outputFrameCount,
+  outputSize,
+  previewWindow,
+  sourceTimeForSlot,
+  type SourceGeometry,
+} from './framing';
+import { createLookRenderer } from './gl';
+import { frameLook, staticLook } from './look';
+import {
+  engine,
+  getPreset,
+  type AspectMode,
+  type FilmStock,
+  type SpliceFlashMode,
+} from './presets';
 
 export interface RenderOptions {
   stock: FilmStock;
+  resolution: string;
+  aspect: AspectMode;
   fps: number;
-  width: number;
-  height: number;
+  grain: number;
+  border: boolean;
+  wear: number;
+  spliceFlash: SpliceFlashMode;
+  previewStart: number;
+  /** Rendered length in seconds, or null for everything after `previewStart`. */
+  previewSeconds: number | null;
+}
+
+/** The CLI's defaults (`RenderOptions()` in super8.models) for the given stock. */
+export function defaultRenderOptions(stock: FilmStock): RenderOptions {
+  const defaults = engine.defaults;
+  return {
+    stock,
+    resolution: defaults.resolution,
+    aspect: defaults.aspect,
+    fps: defaults.fps,
+    grain: defaults.grain,
+    border: defaults.border,
+    wear: defaults.wear,
+    spliceFlash: defaults.splice_flash,
+    previewStart: defaults.preview_start,
+    previewSeconds: defaults.preview_seconds,
+  };
+}
+
+const inRange = (value: number, [low, high]: [number, number]) =>
+  Number.isFinite(value) && value >= low && value <= high;
+
+/** Throws an Error naming the first invalid option, with the CLI's validation rules. */
+export function validateRenderOptions(options: RenderOptions): void {
+  getPreset(options.stock);
+  if (!(options.resolution in engine.resolutions)) {
+    throw new Error(
+      `Unknown resolution '${options.resolution}'. Choose one of: ${Object.keys(engine.resolutions).join(', ')}.`,
+    );
+  }
+  if (!engine.aspect_modes.includes(options.aspect)) {
+    throw new Error(
+      `Unknown aspect '${options.aspect}'. Choose one of: ${engine.aspect_modes.join(', ')}.`,
+    );
+  }
+  if (!engine.splice_flash_modes.includes(options.spliceFlash)) {
+    throw new Error(
+      `Unknown splice flash '${options.spliceFlash}'. Choose one of: ${engine.splice_flash_modes.join(', ')}.`,
+    );
+  }
+  if (!Number.isInteger(options.fps) || options.fps <= 0) {
+    throw new Error(`fps must be a positive integer, got ${options.fps}.`);
+  }
+  if (!inRange(options.grain, engine.ranges.grain)) {
+    throw new Error(
+      `grain must be between ${engine.ranges.grain[0]} and ${engine.ranges.grain[1]}, got ${options.grain}.`,
+    );
+  }
+  if (!inRange(options.wear, engine.ranges.wear)) {
+    throw new Error(
+      `wear must be between ${engine.ranges.wear[0]} and ${engine.ranges.wear[1]}, got ${options.wear}.`,
+    );
+  }
+  if (!Number.isFinite(options.previewStart) || options.previewStart < 0) {
+    throw new Error(`previewStart must be >= 0, got ${options.previewStart}.`);
+  }
+  if (
+    options.previewSeconds !== null &&
+    !(Number.isFinite(options.previewSeconds) && options.previewSeconds > 0)
+  ) {
+    throw new Error(`previewSeconds must be > 0 when set, got ${options.previewSeconds}.`);
+  }
 }
 
 export async function renderVideo(
@@ -26,7 +109,8 @@ export async function renderVideo(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const { stock, fps, width, height } = options;
+  validateRenderOptions(options);
+  const preset = getPreset(options.stock);
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
@@ -34,16 +118,29 @@ export async function renderVideo(
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('The file has no video track');
 
-    const renderer = createGradeRenderer(width, height, gradeUniforms(getPreset(stock)));
+    const geometry: SourceGeometry = {
+      width: await track.getDisplayWidth(),
+      height: await track.getDisplayHeight(),
+      rotation: await track.getRotation(),
+      flip: await track.getFlip(),
+    };
+    const [width, height] = outputSize(options.resolution, options.aspect, geometry);
+    const look = staticLook(preset, options, width, height);
+    const framing = framingFor(options.aspect, width, height, look.weave.margin, geometry);
+    const renderer = createLookRenderer(look, framing, geometry);
+
     const source = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH });
-    output.addVideoTrack(source, { frameRate: fps });
+    output.addVideoTrack(source, { frameRate: options.fps });
     await output.start();
 
     const firstTimestamp = await track.getFirstTimestamp();
-    const duration = (await track.computeDuration()) - firstTimestamp;
-    const frameCount = Math.max(1, Math.round(duration * fps));
-    // Output grid timestamps; each takes the source frame showing at that instant.
-    const gridTimes = Array.from({ length: frameCount }, (_, i) => firstTimestamp + i / fps);
+    const clipDuration = (await track.computeDuration()) - firstTimestamp;
+    const window = previewWindow(clipDuration, options.previewStart, options.previewSeconds);
+    const frameCount = outputFrameCount(window.duration, options.fps);
+    const gridTimes = Array.from(
+      { length: frameCount },
+      (_, slot) => firstTimestamp + window.start + sourceTimeForSlot(slot, options.fps),
+    );
 
     const sink = new VideoSampleSink(track);
     let index = 0;
@@ -51,11 +148,12 @@ export async function renderVideo(
       if (signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
       if (sample) {
         try {
-          renderer.draw(sample.toCanvasImageSource(), sample.displayWidth, sample.displayHeight);
+          const perFrame = frameLook(look, preset, options, window.duration, index / options.fps);
+          renderer.draw(sample.toCanvasImageSource(), perFrame, index);
         } finally {
           sample.close();
         }
-        await source.add(index / fps, 1 / fps);
+        await source.add(index / options.fps, 1 / options.fps);
       }
       index += 1;
       onProgress(index / frameCount);

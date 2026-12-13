@@ -4,10 +4,10 @@
 - Phase: P1
 - Plan version: 1
 - Validated against master version: 6
-- Status: in_progress
+- Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 633ef74
 - Implementation mode: subagent
 - Implemented by: p1-worker
 - Implemented at: 2026-12-12
@@ -211,6 +211,13 @@ Fill at the end of every implementation session. Set `Implemented by` and `Imple
 | A4 | met | `npm test` checks uniforms equal presets.json and a hand-derived colorbalance pair; render spec asserts R > B (mean 139,129,107) |
 | A5 | met | `npx playwright test privacy` -> all requests same-origin/blob/data; CSP meta contains `connect-src 'self'` |
 | A6 | met | ruff format/check, mypy (25 files), pytest 174 passed; `git diff --stat main -- src/super8 | wc -l` -> 0 |
+| D1 (master) | met | P1 contribution: `npm run build` → static `dist/index.html` with relative assets; studio UI arrives in P4 | (full item open)
+| D2 (master) | met | P1 contribution: `npx playwright test privacy` passed (coordinator re-run); full studio flow re-checked in P4 | (full item open)
+| D3 (master) | met | P1 contribution: `npx playwright test render` passed: h264 960x720 18/1 ~2 s; other stocks/options in P2 | (full item open)
+| D4 (master) | met | P1 contribution: Kodachrome warm cast (139,129,107) + grade unit tests; contact-sheet parity in P2 | (full item open)
+| D7 (master) | met | `uv run --no-sync pytest tests/test_web_presets.py` → 3 passed |
+| D8 (master) | met | P1 contribution: Python standards green (174 passed), `src/super8` untouched; FastAPI removal in P5 | (full item open)
+| D9 (master) | met | P1 contribution: `npm run check` passes; workflow and README in P5 | (full item open)
 
 **Discoveries no earlier plan predicted:**
 

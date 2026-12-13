@@ -19,6 +19,29 @@
           >Stock
           <select id="stock"></select
         ></label>
+        <label
+          >Resolution
+          <select id="resolution"></select
+        ></label>
+        <label
+          >Aspect
+          <select id="aspect"></select
+        ></label>
+        <label>FPS <input id="fps" type="number" min="1" step="1" /></label>
+        <label>Grain <input id="grain" type="number" min="0" max="2" step="0.1" /></label>
+        <label>Wear <input id="wear" type="number" min="0" max="1" step="0.1" /></label>
+        <label
+          >Splice flash
+          <select id="splice-flash"></select
+        ></label>
+        <label>Border <input id="border" type="checkbox" /></label>
+        <label
+          >Preview start (s) <input id="preview-start" type="number" min="0" step="0.1"
+        /></label>
+        <label
+          >Preview length (s)
+          <input id="preview-seconds" type="number" min="0" step="0.1" placeholder="all"
+        /></label>
         <button id="render" type="submit" disabled>Render</button>
       </form>
       <p id="progress" role="status"></p>

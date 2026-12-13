@@ -1,7 +1,7 @@
 # Master Plan — Browser-Local Super 8 Studio
 
 - Plan ID: `browser-local-super-8-studio`
-- Master version: 6
+- Master version: 15
 - Status: active
 - Created: 2026-12-12
 - Source: user request (conversation, 2026-12-12)
@@ -92,8 +92,8 @@ flowchart LR
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Browser Render Spike | In-browser decode → WebGL2 Kodachrome grade → H.264 MP4, with presets exported from Python and a Chrome e2e test | none | in_progress | [plan](phases/01-browser-render-spike/plan.md) |
-| P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | planned | pending |
+| P1 | Browser Render Spike | In-browser decode → WebGL2 Kodachrome grade → H.264 MP4, with presets exported from Python and a Chrome e2e test | none | done | [plan](phases/01-browser-render-spike/plan.md) |
+| P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | in_progress | [plan](phases/02-full-super-8-look-in-shaders/plan.md) |
 | P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | planned | pending |
 | P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | planned | pending |
 | P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | planned | pending |
@@ -114,6 +114,8 @@ Append-only. Supersede a decision with a new row; never delete history.
 | C5 | 2026-12-12 | The web toolchain is Vite + TypeScript (strict) + Vitest + Playwright (Chrome channel) + Prettier in `web/`, using npm with a committed lockfile. This supersedes the earlier `super8-web-ui` non-goal of no frontend build toolchain | WebCodecs/WebGL code needs types and bundling; a static deploy needs a build | all |
 | C6 | 2026-12-12 | Stock data comes from Python only: `scripts/export_web_presets.py` writes `web/src/presets.json` from `super8.models`, and `tests/test_web_presets.py` fails when it's stale | Avoid hand-copied preset numbers drifting | all |
 | C7 | 2026-12-12 | Privacy: no runtime third-party requests; all dependencies are bundled; the CSP meta restricts `connect-src 'self'`; a Playwright test asserts no off-origin requests | Makes the privacy promise verifiable | P1, P4, P5 |
+| C8 | 2026-12-12 | The preset export also carries engine constants: resolution presets, RenderOptions defaults and ranges, wear scratch/dust tables, splice-flash bands and duration, and the reference short edge and sprocket aspect. They are read from super8.models and super8.filtergraph (the private module constants included) and are never retyped in TS | Extends C6 single source to every number the look depends on without changing src/super8 | P2-P4 |
+| C9 | 2026-12-12 | Browser export maps no CRF; the encoder uses Mediabunny QUALITY_HIGH. crf stays a CLI-only option | WebCodecs exposes bitrate/quality, not x264 CRF; D3 does not list crf | P2,P4 |
 
 ## 9. Discovery ledger
 
@@ -121,6 +123,13 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 
 | ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
 |---|---|---|---|---|---|---|---|
+| L1 | 2026-12-12 | P1 | P2-P4 | Mediabunny 1.66.7 shape: Input(BlobSource)->VideoSampleSink.samplesAtTimestamps(grid)->toCanvasImageSource->WebGL2->CanvasSource(avc)->Output(Mp4OutputFormat fastStart in-memory, BufferTarget); no per-frame hook needed | note | Recorded for later phase plans | open |
+| L2 | 2026-12-12 | P1 | P2 | Decoded YUV is converted to sRGB by the browser on texture upload; no explicit BT.601/709 or range handling yet (R2) | next-phase-amend | P2 adds parity check and colour-matrix correction if contact sheet shows a shift | open |
+| L3 | 2026-12-12 | P1 | P2 | Frame selection uses last source frame at/before each output time, not FFmpeg fps nearest rounding; rotation metadata and non-square SAR ignored in GL crop | next-phase-amend | P2 aligns frame selection with FFmpeg fps semantics and handles rotation/SAR in framing | open |
+| L4 | 2026-12-12 | P1 | P2 | e2e/ and playwright.config.ts are excluded from tsc because typing them needs @types/node (outside C5 list) | next-phase-amend | Allow @types/node devDependency in P2 and re-include e2e in typecheck | open |
+| L5 | 2026-12-12 | P1 | P2 | Grade math is duplicated in the GLSL shader and the TS mirror applyGrade used by unit tests; the mirror can drift from the shader | next-phase-amend | P2 parity test exercises the real shader; keep the TS mirror only if it still earns its place | open |
+| L6 | 2026-12-12 | P1 | P3 | Chrome 158 AudioEncoder supports mp4a.40.2 only in a secure context (localhost and https OK); Safari unchecked | note | P3 verifies Safari support and records fallback (R1) | open |
+| L7 | 2026-12-12 | P1 | P4 | Production bundle is 544 kB (Vite >500 kB warning); output is buffered in memory via BufferTarget | note | P4 streams output to disk where File System Access is available (R3) and may lazy-load the engine | open |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -138,12 +147,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 633ef74 | [report](phases/01-browser-render-spike/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P1
-- Last verdict: none
-- Next action: P1 implementation by worker
+- Current phase: P2
+- Last verdict: P1 addressed
+- Next action: P2 implementation by worker
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/8
 - Last updated: 2026-12-12

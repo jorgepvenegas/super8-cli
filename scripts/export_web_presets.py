@@ -4,12 +4,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from super8.models import STOCK_PRESETS, FilmStock
+from super8 import filtergraph
+from super8.models import (
+    RESOLUTION_DIMENSIONS,
+    STOCK_PRESETS,
+    AspectMode,
+    FilmStock,
+    RenderOptions,
+    SpliceFlashMode,
+    StockPreset,
+    resolution_for_dimensions,
+)
 
 PRESETS_PATH = Path(__file__).resolve().parent.parent / "web" / "src" / "presets.json"
 DEFAULT_STOCK = FilmStock.KODACHROME
@@ -21,13 +32,65 @@ def _jsonable(value: Any) -> Any:
     return value
 
 
+def _halation_lut(preset: StockPreset) -> list[list[float]]:
+    """Return the effective per-channel [threshold, gain] pairs of the CLI's halation lutrgb."""
+    text = filtergraph._build_halation_lut(preset)
+    return [[float(t), float(g)] for t, g in re.findall(r"\(val-(\d+)\)\*([\d.]+)", text)]
+
+
+def _mono_mixer(preset: StockPreset) -> list[float]:
+    """Return the effective 3x3 channel mixer (row-major) of the CLI's monochrome grade."""
+    text = filtergraph._build_rgb_grade_filter(preset).split("=", 1)[1]
+    values = [float(value) for value in text.split(":")]
+    return [values[row * 4 + col] for row in range(3) for col in range(3)]
+
+
+def build_engine() -> dict[str, Any]:
+    """Return the non-stock constants the look depends on, read from the CLI's own modules."""
+    defaults = RenderOptions()
+    default_resolution = resolution_for_dimensions(defaults.width, defaults.height)
+    assert default_resolution is not None
+    return {
+        "resolutions": {res.value: list(dims) for res, dims in RESOLUTION_DIMENSIONS.items()},
+        "aspect_modes": [mode.value for mode in AspectMode],
+        "splice_flash_modes": [mode.value for mode in SpliceFlashMode],
+        "defaults": {
+            "resolution": default_resolution.value,
+            "aspect": defaults.aspect.value,
+            "fps": defaults.fps,
+            "grain": defaults.grain,
+            "border": defaults.border,
+            "wear": defaults.wear,
+            "splice_flash": defaults.splice_flash.value,
+            "preview_start": defaults.preview_start,
+            "preview_seconds": defaults.preview_seconds,
+        },
+        # The bounds RenderOptions.__post_init__ enforces; tests/test_web_presets.py checks them.
+        "ranges": {"grain": [0.0, 2.0], "wear": [0.0, 1.0]},
+        # What the CLI actually hands FFmpeg for each stock, so the web never re-derives defaults.
+        "halation_luts": {p.stock.value: _halation_lut(p) for p in STOCK_PRESETS.values()},
+        "mono_mixers": {
+            p.stock.value: _mono_mixer(p) for p in STOCK_PRESETS.values() if p.monochrome
+        },
+        "reference_short_edge": filtergraph._REFERENCE_SHORT_EDGE,
+        "sprocket_aspect_ratio": filtergraph._SPROCKET_ASPECT_RATIO,
+        "scratch_tracks": _jsonable(filtergraph._SCRATCH_TRACKS),
+        "dust_specs": _jsonable(filtergraph._DUST_SPECS),
+        "splice_flash": {
+            "duration": filtergraph._SPLICE_FLASH_DURATION,
+            "color_bands": _jsonable(filtergraph._SPLICE_FLASH_COLOR_BANDS),
+            "mono_bands": _jsonable(filtergraph._SPLICE_FLASH_MONO_BANDS),
+        },
+    }
+
+
 def build_presets() -> dict[str, Any]:
-    """Return every stock preset, in FilmStock order, as JSON-serializable data."""
+    """Return every stock preset and the engine constants as JSON-serializable data."""
     stocks = [
         {field.name: _jsonable(getattr(preset, field.name)) for field in fields(preset)}
         for preset in STOCK_PRESETS.values()
     ]
-    return {"defaultStock": DEFAULT_STOCK.value, "stocks": stocks}
+    return {"defaultStock": DEFAULT_STOCK.value, "stocks": stocks, "engine": build_engine()}
 
 
 def render_json() -> str:

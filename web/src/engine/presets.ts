@@ -15,12 +15,57 @@ export interface StockPreset {
   shadows_rgb: Rgb;
   midtones_rgb: Rgb;
   highlights_rgb: Rgb;
-  monochrome_tint: Rgb | null;
+  grain_strength: number;
+  halation_strength: number;
+  halation_radius: number;
+  vignette_angle: number;
+  weave_amplitude: number;
   decade: string;
+  swatch_colors: string[];
+  monochrome_tint: Rgb | null;
+  halation_lut: number[][] | null;
+  flicker_strength: number;
+  softness: number;
+}
+
+export type AspectMode = 'crop' | 'pillarbox' | 'original';
+export type SpliceFlashMode = 'none' | 'start' | 'end' | 'both';
+
+/** [x_frac, drift_steps_px, period_s, phase_s, tone, base_alpha, min_wear] */
+export type ScratchTrack = [number, number[], number, number, string, number, number];
+/** [x_frac, y_frac, w_px, h_px, period_s, phase_s, tone, base_alpha] */
+export type DustSpec = [number, number, number, number, number, number, string, number];
+/** [colour as 0xRRGGBB text, alpha] */
+export type FlashBand = [string, number];
+
+export interface EngineConstants {
+  resolutions: Record<string, [number, number]>;
+  aspect_modes: AspectMode[];
+  splice_flash_modes: SpliceFlashMode[];
+  defaults: {
+    resolution: string;
+    aspect: AspectMode;
+    fps: number;
+    grain: number;
+    border: boolean;
+    wear: number;
+    splice_flash: SpliceFlashMode;
+    preview_start: number;
+    preview_seconds: number | null;
+  };
+  halation_luts: Record<string, number[][]>;
+  mono_mixers: Record<string, number[]>;
+  ranges: { grain: [number, number]; wear: [number, number] };
+  reference_short_edge: number;
+  sprocket_aspect_ratio: number;
+  scratch_tracks: ScratchTrack[];
+  dust_specs: DustSpec[];
+  splice_flash: { duration: number; color_bands: FlashBand[]; mono_bands: FlashBand[] };
 }
 
 export const defaultStock: FilmStock = presetData.defaultStock;
 export const stocks = presetData.stocks as StockPreset[];
+export const engine = presetData.engine as unknown as EngineConstants;
 
 export function getPreset(stock: FilmStock): StockPreset {
   const preset = stocks.find((candidate) => candidate.stock === stock);
