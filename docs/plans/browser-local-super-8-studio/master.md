@@ -1,0 +1,149 @@
+# Master Plan — Browser-Local Super 8 Studio
+
+- Plan ID: `browser-local-super-8-studio`
+- Master version: 6
+- Status: active
+- Created: 2026-12-12
+- Source: user request (conversation, 2026-12-12)
+- Size: large
+- Mode: yolo
+- Mode authorized by: Jorge Venegas, 2026-12-12
+- Owner: coordinator (Claude Code)
+- Plan directory: `docs/plans/browser-local-super-8-studio`
+- Branch: `plan/browser-local-super-8-studio`
+- History: per-phase
+
+> Agents read this file and the current phase plan. Humans read the generated `progress.md`.
+
+## 1. Objective
+
+Anyone with a recent Chrome, Edge, or Safari can open a statically hosted Super 8 studio, pick a video from their own device, tune a film stock and options with a live preview, and export a Super 8-style MP4, without the video ever leaving their machine. No server, upload, or third-party processing is involved. The look comes from the same 17 film stocks as the `super8` CLI, so it matches the CLI's output by eye. The Python CLI stays as the power-user path, and the FastAPI-backed local studio is retired.
+
+## 2. Goal flow
+
+```mermaid
+flowchart LR
+    A["Today<br/>studio needs a Python server<br/>and FFmpeg to see results"] --> B["Open the hosted studio<br/>in a browser"]
+    B --> C["Pick a video from the device<br/>it never leaves the machine"]
+    C --> D["Choose a film stock and options<br/>live before/after preview"]
+    D --> E["Export a Super 8 MP4<br/>saved straight to disk"]
+```
+
+## 3. Definition of done
+
+- [ ] D1 — `web/` builds into a static `dist/` folder (HTML, JS, CSS, WASM-free) that runs from any static host, with every runtime asset bundled and same-origin — verify: `cd web && npm ci && npm run build && ls dist/index.html`
+- [ ] D2 — Privacy: loading, previewing, and exporting a clip sends no network request outside the page origin, and the page's Content-Security-Policy restricts `connect-src` to `'self'` — verify: `cd web && npx playwright test privacy`
+- [ ] D3 — A browser render produces a playable H.264 MP4 for every one of the 17 stocks and for every video option the CLI has (resolution, aspect crop/pillarbox/original, fps, grain, border, wear, splice flash, preview start/length), with the expected dimensions, fps, and duration — verify: `cd web && npx playwright test render` (asserts container metadata of each output)
+- [ ] D4 — Look parity: for every stock, browser frames match `super8` CLI reference frames by eye on a generated side-by-side contact sheet, and the grade-only mean per-channel difference stays within the tolerance recorded in P2 — verify: `cd web && npm run parity` → numeric check passes and `web/parity-out/contact-sheet.png` is reviewed
+- [ ] D5 — Audio: `vintage` gives band-limited, compressed, hiss-mixed mono AAC; `keep` gives the source audio as AAC; `silent`, or a source with no audio, gives no audio track — verify: `cd web && npx playwright test audio`
+- [ ] D6 — Studio UI: pick a file or drag and drop it, stock cards with the decade filter, every option control, a live before/after canvas preview that updates without exporting, export with progress and cancel, a saved MP4, and a clear message on browsers without WebCodecs — verify: `cd web && npx playwright test studio`
+- [ ] D7 — Presets have one source: web stock data is generated from `super8.models`, and a test fails when the generated file is out of date — verify: `uv run --no-sync pytest tests/test_web_presets.py`
+- [ ] D8 — The FastAPI studio is removed (`src/super8/web/`, `super8-ui`, the `ui` extra, and its tests), the `super8` CLI behaves the same as before, and the Python standards pass — verify: `test ! -d src/super8/web && uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
+- [ ] D9 — A GitHub Actions workflow runs the web checks on pull requests and deploys `web/dist` to GitHub Pages on pushes to `main`, and the README documents the browser studio, supported browsers, and its privacy guarantees — verify: `cat .github/workflows/web.yml` review + `cd web && npm run check` (format, typecheck, unit tests, build)
+
+## 4. Code standards
+
+| Topic | Rule or command |
+|---|---|
+| Source of truth | `pyproject.toml`, `README.md`, and from P1 on `web/package.json` and `web/tsconfig.json` |
+| Format | Python: `uv run --no-sync ruff format --check .` · Web: `cd web && npm run format:check` (Prettier) |
+| Lint | Python: `uv run --no-sync ruff check .` · Web: none; strict `tsc` is the gate |
+| Type check | Python: `uv run --no-sync mypy src tests` · Web: `cd web && npm run typecheck` (`tsc --noEmit`, `strict: true`) |
+| Tests | Python: `uv run --no-sync pytest` · Web unit: `cd web && npm test` (Vitest) · Web e2e: `cd web && npx playwright test` (Chrome channel, for proprietary H.264) |
+| Project rules | Core `src/super8/*.py` stays stdlib-only. Stock numbers live only in `super8.models`, and the web app consumes the generated JSON; never hand-copy preset values. No runtime network fetches and no CDN assets in `web/`. Test fixtures are generated synthetically (FFmpeg `testsrc`/`sine` or in-browser canvas); never commit third-party media. Keep `[tool.ruff] extend-exclude = [".agents", ".pi"]` intact. |
+
+## 5. Non-goals
+
+- A server fallback, an upload path, or any remote processing.
+- ffmpeg.wasm or any FFmpeg-in-browser engine (C1).
+- Bit-exact parity with FFmpeg output; matching by eye is the bar (C3).
+- Custom LUTs or scanned overlays (issue #3); multi-clip batch queue; timeline editing.
+- Guaranteed Firefox support. It's best-effort, and the browser is feature-detected with a clear message.
+- PWA/offline install, accounts, or analytics.
+- Enabling GitHub Pages in the repository settings or running a production deploy. The workflow is delivered, and a human enables it after merge.
+- Changing `super8` CLI flags or rendering behavior.
+
+## 6. Current state and assumptions
+
+| Area | Evidence | Constraint or surprise |
+|---|---|---|
+| Request | User request in conversation, 2026-12-12 | Run the web app entirely in the browser with no API, so users' videos never go to a server. Intake answers: (1) WebCodecs + WebGL2 engine; (2) replace the FastAPI studio; (3) match by eye on reference frames; (4) recent Chrome/Edge/Safari, GitHub Pages. Yolo mode authorized by Jorge Venegas. Size: large. |
+| Look engine | `src/super8/filtergraph.py:446-536` `build_filter_complex` | Chain: aspect scale/crop/pad (`:103`) → fps → sine-based weave crop (`:124`) → `unsharp` softness (`:76`) → `colorbalance` or monochrome `colorchannelmixer` (`:137`) → halation `lutrgb` threshold + `gblur` + screen blend (`:162`, `:516`) → `eq` contrast/brightness/saturation/gamma → `noise` grain (`:197`) → `eq` sine flicker (`:188`) → `vignette` → `drawbox` wear tables (`:25-46`, `:239`) → splice flash (`:291`) → `geq` rounded gate + sprocket mask overlay (`:358`). Every stage is per-pixel or a separable blur, so it maps onto fragment shaders. `noise` is random, so a seeded hash is acceptable. |
+| Audio | `src/super8/filtergraph.py:423` `_build_vintage_audio_chains`; `:592-600` | Vintage: mono 44.1 kHz, 220 Hz high-pass, 4.8 kHz low-pass, compand, plus pink-noise hiss (high-pass 180 Hz, low-pass 3.6 kHz, amplitude 0.012), AAC 128k. Keep: AAC 192k. Silent: no audio. |
+| Presets | `src/super8/models.py` — `StockPreset`, 17 `FilmStock`s, `FilmDecade` | Plain dataclasses of numbers, so they serialize cleanly to JSON. |
+| Current studio | `src/super8/web/` (app.py 349, jobs, workspace, schemas, launcher, static app.js 1143 lines, index.html, styles.css); tests `tests/test_web_api.py`, `tests/test_web_ui.py`, `tests/test_ui_launcher.py`; `pyproject.toml` `ui` extra and `super8-ui` script | Every operation is a `fetch('/api/...')` to FastAPI running FFmpeg. The layout and controls (stock cards, decade filter, before/after) are reference material for P4; the transport goes away. |
+| Toolchain | `node v24.16.0`, npm; Google Chrome.app installed; Playwright browsers cached | Playwright's bundled Chromium lacks the proprietary H.264 codecs, so e2e uses `channel: 'chrome'`. The GitHub ubuntu runners ship Chrome. |
+| Remote | `origin git@github.com:jorgepvenegas/super8-cli.git`; `gh` authenticated | A draft PR is possible. |
+| Baseline | `uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest` (2026-12-12, `a6dd4d6`) | Clean: 43 files formatted, ruff clean, mypy clean (23 files), 171 passed in 34s. `ffmpeg 9.0.2` on PATH for generating reference frames and fixtures. |
+
+**Assumptions:** These still need verifying, so each one is checked in P1.
+
+- Mediabunny can drive WebCodecs decode, encode and MP4 muxing and allows per-frame processing.
+- Chrome's `VideoEncoder` produces H.264 (`avc1`) in Playwright with the `chrome` channel.
+- `AudioEncoder` with AAC (`mp4a.40.2`) is available in Chrome and Safari.
+
+**Unknowns:**
+
+- How close FFmpeg's `colorbalance`/`eq`/`vignette` math can be reproduced in GLSL. P2 will settle this.
+- How large a file can be exported before memory limits hit. P1 measures it, and P4 streams to disk where possible.
+- AAC encoding support in Safari. P3 will check, with a fallback decision recorded.
+
+## 7. Phase map
+
+| ID | Phase | Outcome | Depends on | Status | Plan |
+|---|---|---|---|---|---|
+| P1 | Browser Render Spike | In-browser decode → WebGL2 Kodachrome grade → H.264 MP4, with presets exported from Python and a Chrome e2e test | none | in_progress | [plan](phases/01-browser-render-spike/plan.md) |
+| P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | planned | pending |
+| P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | planned | pending |
+| P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | planned | pending |
+| P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | planned | pending |
+
+Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
+Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
+
+## 8. Cross-phase decisions
+
+Append-only. Supersede a decision with a new row; never delete history.
+
+| ID | Date | Decision | Reason | Affects |
+|---|---|---|---|---|
+| C1 | 2026-12-12 | The engine is WebCodecs (decode/encode) + WebGL2 fragment shaders, with Mediabunny for demuxing and muxing; no ffmpeg.wasm | Fast GPU/hardware path, live preview, bounded memory, small static bundle; user choice | all |
+| C2 | 2026-12-12 | The static browser studio replaces the FastAPI studio, which is removed in P5 | User choice; one studio to maintain | P4, P5 |
+| C3 | 2026-12-12 | The parity bar is a by-eye match to CLI reference frames, plus a coarse numeric guard on grade-only frames; grain and wear use a seeded deterministic hash, not FFmpeg's RNG | User choice; bit-exact parity would force ffmpeg.wasm | P2, P3 |
+| C4 | 2026-12-12 | Targets are recent Chrome, Edge, and Safari with WebCodecs; other browsers are feature-detected and get a message. Hosting is GitHub Pages | User choice | P4, P5 |
+| C5 | 2026-12-12 | The web toolchain is Vite + TypeScript (strict) + Vitest + Playwright (Chrome channel) + Prettier in `web/`, using npm with a committed lockfile. This supersedes the earlier `super8-web-ui` non-goal of no frontend build toolchain | WebCodecs/WebGL code needs types and bundling; a static deploy needs a build | all |
+| C6 | 2026-12-12 | Stock data comes from Python only: `scripts/export_web_presets.py` writes `web/src/presets.json` from `super8.models`, and `tests/test_web_presets.py` fails when it's stale | Avoid hand-copied preset numbers drifting | all |
+| C7 | 2026-12-12 | Privacy: no runtime third-party requests; all dependencies are bundled; the CSP meta restricts `connect-src 'self'`; a Playwright test asserts no off-origin requests | Makes the privacy promise verifiable | P1, P4, P5 |
+
+## 9. Discovery ledger
+
+Append-only. One row per discovery that changed or could change a plan. Use `note` for findings worth keeping with no plan change.
+
+| ID | Date | Phase | Affects | Discovery | Type | Action taken | Status |
+|---|---|---|---|---|---|---|---|
+
+Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
+`Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
+
+## 10. Open questions, risks, and blockers
+
+| ID | Question or risk | Owner | Needed by | Status |
+|---|---|---|---|---|
+| R1 | Safari `AudioEncoder` may lack AAC; the fallback (silent or Opus-in-MP4) must be decided | coordinator | P3 | open |
+| R2 | FFmpeg's YUV↔RGB conversion and filter math differ from WebGL, so colors may shift; mitigated by the parity contact sheet and numeric guard | coordinator | P2 | open |
+| R3 | Large or long clips may exhaust memory if output is buffered; stream to disk via the File System Access API where available | coordinator | P4 | open |
+| R4 | Headless H.264 encoding in CI needs Chrome; e2e uses `channel: 'chrome'` | coordinator | P1 | open |
+
+## 11. Closeout history
+
+| Phase | Date | Verdict | Criteria met | Commit | Report |
+|---|---|---|---|---|---|
+
+## 12. Resume brief
+
+- Current phase: P1
+- Last verdict: none
+- Next action: P1 implementation by worker
+- Open decisions: none
+- PR: https://github.com/jorgepvenegas/super8-cli/pull/8
+- Last updated: 2026-12-12

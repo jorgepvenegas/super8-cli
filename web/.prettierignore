@@ -1,0 +1,6 @@
+dist
+presets.json
+test-results
+playwright-report
+parity-out
+package-lock.json

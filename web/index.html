@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:"
+    />
+    <title>Super 8 Studio spike</title>
+  </head>
+  <body>
+    <main>
+      <h1>Super 8 Studio spike</h1>
+      <p id="unsupported" hidden></p>
+      <form id="controls">
+        <label>Video <input id="file" type="file" accept="video/*" /></label>
+        <label
+          >Stock
+          <select id="stock"></select
+        ></label>
+        <button id="render" type="submit" disabled>Render</button>
+      </form>
+      <p id="progress" role="status"></p>
+      <a id="download" hidden>Download MP4</a>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
