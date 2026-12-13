@@ -198,9 +198,27 @@ npm ci
 npm run dev
 ```
 
-### Deploy to GitHub Pages
+### Deploy to Cloudflare Pages
 
-`.github/workflows/web.yml` defines the checks and, on a push to `main`, a job that builds `web/dist` and deploys it to GitHub Pages. Its automatic triggers are currently paused, so it only runs when started by hand (`workflow_dispatch`). To re-enable CI on pull requests and the deploy on `main`, uncomment the `pull_request` and `push` triggers at the top of the file. For the deploy, also enable Pages once in the repository: Settings, Pages, Source: GitHub Actions. The build uses relative asset paths, so it works from a project subpath.
+The studio is a static site, so Cloudflare Pages builds and hosts it straight from GitHub. Connect the repository once:
+
+1. In the Cloudflare dashboard, open Workers & Pages, then Create, then Pages, then Connect to Git, and pick this repository.
+2. Use these settings: framework preset `None`, root directory `web`, build command `npm run build`, build output directory `dist`, production branch `main`.
+3. Save and deploy. The first build gives you a `PROJECT.pages.dev` URL (PROJECT is the name you chose).
+
+After that, every push to `main` redeploys production, and every push to another branch gets its own preview URL. Cloudflare reads the Node version from `web/.node-version`.
+
+`web/public/_headers` is copied into `dist/` by the build. Cloudflare applies it to set the Content-Security-Policy (the same policy as the meta tag in `web/index.html`, plus `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`, and long-lived immutable caching for the hashed files under `/assets/`. The meta tag stays so other static hosts keep the same protection. A unit test fails if the two policies drift apart.
+
+To check the live headers:
+
+```bash
+curl -sI https://PROJECT.pages.dev/
+```
+
+The response should include `content-security-policy` and `x-content-type-options: nosniff`.
+
+The GitHub Actions workflow `.github/workflows/web.yml` only runs checks, and its triggers are paused, so it is separate from deploys.
 
 ## Development
 
