@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import shutil
 import subprocess
@@ -743,3 +744,33 @@ def test_cli_wear_and_splice_flash_dry_run_and_end_to_end(
         info_mode = probe_media(out_mode)
         assert (info_mode.width, info_mode.height) == (960, 720)
         assert info_mode.video_codec == "h264"
+
+
+def test_cli_runs_without_site_packages() -> None:
+    src_dir = Path(__file__).resolve().parents[1] / "src"
+    isolated_env = {"PYTHONPATH": str(src_dir), "PATH": os.environ.get("PATH", "")}
+
+    def run_isolated(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-S", *args],
+            env=isolated_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    # Confirm site-packages are genuinely excluded under `python -S`.
+    assert run_isolated("-c", "import pytest").returncode != 0
+
+    version = run_isolated("-m", "super8", "--version")
+    assert version.returncode == 0, version.stderr
+    assert version.stdout.strip() == f"super8 {__version__}"
+
+    presets = run_isolated("-m", "super8", "--list-presets")
+    assert presets.returncode == 0, presets.stderr
+    assert "kodachrome" in presets.stdout
+    assert "trix" in presets.stdout
+
+    help_output = run_isolated("-m", "super8", "--help")
+    assert help_output.returncode == 0, help_output.stderr
+    assert "usage: super8" in help_output.stdout

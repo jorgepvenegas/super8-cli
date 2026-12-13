@@ -9,20 +9,11 @@ description = "Convert digital videos into authentic Super 8 film-style MP4 vide
 requires-python = ">=3.11"
 dependencies = []
 
-[project.optional-dependencies]
-ui = [
-    "fastapi>=0.115",
-    "uvicorn>=0.32",
-    "python-multipart>=0.0.18",
-]
-
 [project.scripts]
 super8 = "super8.cli:main"
-super8-ui = "super8.web.launcher:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28",
     "mypy>=1.14",
     "pytest>=8.3",
     "ruff>=0.9",
