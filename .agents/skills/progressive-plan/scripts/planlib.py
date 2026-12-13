@@ -418,6 +418,16 @@ def step_items(plan_text: str) -> list[dict[str, Any]]:
     return items
 
 
+def end_to_end_path(plan_text: str) -> str | None:
+    """Return the phase objective's end-to-end path line, if present."""
+    match = re.search(
+        r"^\*\*End-to-end path:\*\*\s*(.+)$",
+        section(plan_text, "Phase objective"),
+        re.MULTILINE | re.IGNORECASE,
+    )
+    return match.group(1).strip() if match else None
+
+
 def traceability_rows(plan_text: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for line in section(plan_text, "Master traceability").splitlines():
@@ -1051,6 +1061,39 @@ def _validate_phase_plans(
             steps = step_items(plan)
             if not steps:
                 errors.append(f"{plan_file}: Steps has no S items")
+            end_to_end = end_to_end_path(plan)
+            if end_to_end is None:
+                errors.append(
+                    f"{plan_file}: Phase objective has no "
+                    "'**End-to-end path:** S1 — ...' line"
+                )
+            else:
+                step_ids = [item["id"] for item in steps]
+                path_steps = re.findall(r"\bS\d+\b", end_to_end)
+                if "S1" not in path_steps:
+                    errors.append(
+                        f"{plan_file}: end-to-end path must name S1 as the "
+                        "thinnest path"
+                    )
+                for step_id in path_steps:
+                    if step_id not in step_ids:
+                        errors.append(
+                            f"{plan_file}: end-to-end path names unknown step "
+                            f"{step_id}"
+                        )
+                path_body = re.sub(
+                    r"^\s*S1\s*[—:–-]+\s*", "", end_to_end, flags=re.IGNORECASE
+                ).strip()
+                if is_pending(path_body) and path_body.lower() != "none":
+                    errors.append(f"{plan_file}: end-to-end path is not filled in")
+                unchanged = re.match(r"^none\b(.*)$", path_body, re.IGNORECASE)
+                if unchanged is not None:
+                    reason = re.sub(r"^[\s—:–-]+", "", unchanged.group(1)).strip()
+                    if len(reason) < 15:
+                        errors.append(
+                            f"{plan_file}: end-to-end path says 'none' without a "
+                            "reason"
+                        )
             acceptance = acceptance_items(plan)
             if not acceptance:
                 errors.append(

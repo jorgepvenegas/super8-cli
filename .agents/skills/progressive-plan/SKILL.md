@@ -375,6 +375,7 @@ The master plan must contain:
 Phase sizing:
 
 - A phase is a coherent increment that leaves the repository in a verifiable state and fits roughly one focused session.
+- A phase is a vertical slice, not a layer. Plan it as a tracer bullet: S1 is the thinnest end-to-end path and delivers one usable behavior through every layer the phase touches; later steps widen or deepen it. Do not plan a schema phase, then a repository phase, then an API phase, then a UI phase. A phase that cannot change behavior (a pure refactor or migration) records `none` with the reason and keeps the existing behavior observable.
 - A phase has one outcome, not a bucket of unrelated steps. If it touches unrelated subsystems or needs more than about seven steps, split it.
 - Phases are ordered by dependency. A phase that is safe to run before its dependencies finish needs `Parallel safe: yes` in its plan and `approve --allow-unmet-dependency`. Name the shared files that make parallel phases unsafe.
 - A phase is not a step. Steps live in the phase sub-plan.
@@ -391,13 +392,14 @@ Before starting phase `Pn`, write `phases/NN-<name>/plan.md`. If the master has 
 - Apply every discovery-ledger row that affects this phase before writing steps. Run `progressive_plan.py discoveries <plan-dir> <phase-id>`, then list every returned row in `Prior discoveries applied` with how it changes a step or acceptance criterion. Write `None` only when the command returns none.
 - Trace every phase acceptance criterion to a master definition-of-done item, and every step to a phase criterion.
 - Give each step exact files, the intended change, falsifiable acceptance, a verification command, and rollback.
+- Make S1 the thinnest end-to-end path — the tracer bullet — for the phase's outcome, and name it in `**End-to-end path:**`. Wire a minimal path through the layers the phase touches first; widen or deepen it in later steps. A layer-only step (schema, repository, API, or UI alone) belongs inside that path, not as its own step.
 - State entry conditions and verify them before the first edit.
 - If a previous closeout marked the phase `needs_replan`, rewrite the affected sections. Do not patch around a plan that no longer holds.
 - Keep local mechanics open: variable names, helper layout, and test organization are the implementer's choice.
 
 Leave the phase status `draft` and the master row `planned` while the plan is being written. A completed plan is **not** approval to implement.
 
-A plan is ready for approval only when it has no template placeholders, at least one step, one phase acceptance criterion, and one traceability row for every criterion, plus a `Prior discoveries applied` row for every affecting ledger entry. `approve` enforces these checks and refuses an unfilled plan.
+A plan is ready for approval only when it has no template placeholders, at least one step, one phase acceptance criterion, one traceability row for every criterion, a `Prior discoveries applied` row for every affecting ledger entry, and an `End-to-end path` line that names S1 as the thinnest path (or records why the phase has no behavior change). `approve` enforces these checks and refuses an unfilled plan.
 
 When `check` passes, commit the plan with `plan: P<n> <name>` and push it if a draft PR is open. Then present it for review. If no draft PR exists and the master records no decline, offer one now (see Branch and PR gates) so the user can read the plan on GitHub. In yolo mode, auto-approve the checked plan and continue; do not wait for review.
 

@@ -20,6 +20,7 @@ Do not start if the phase plan is not approved or the approval fields are missin
 
 Scope fence:
 - Implement exactly the steps in the phase plan, in order.
+- S1 is the end-to-end path. Build and verify it before widening the slice; do not finish a layer and leave it unwired.
 - Change only the files listed in each step. If another file is needed, stop and report it; the coordinator must amend the plan first. Do not add out-of-scope files.
 - Do not edit master.md; the coordinator owns it.
 - Do not change public interfaces, schemas, or acceptance criteria without reporting the gap first.
@@ -37,15 +38,16 @@ Code standards:
 
 Work:
 1. Read the master plan, phase plan, and prior discoveries applied table.
-2. Implement one step at a time. Run that step's verification and record the command and a one-line result in the phase plan.
-3. Run the phase verification, the master's standards commands, and the relevant full test suite.
-4. Fill the phase plan's Code standards check and Closeout sections: one-sentence `Result`, `Proof`, verdict, steps complete, verification run, coverage table, discoveries, and remaining work. Set `Implemented by` to your worker name or ID and `Implemented at` to the implementation date.
-5. Commit the phase:
+2. Implement S1 as the thinnest end-to-end path — the tracer bullet — first: entry point, new behavior, observable result. Run its verification before widening the path in later steps. If the plan's steps are layer-by-layer with no end-to-end first step, stop and report the gap; do not redesign the phase.
+3. Implement the remaining steps one at a time, widening or deepening the path. Run each step's verification and record the command and a one-line result in the phase plan.
+4. Run the phase verification, the master's standards commands, and the relevant full test suite.
+5. Fill the phase plan's Code standards check and Closeout sections: one-sentence `Result`, `Proof`, verdict, steps complete, verification run, coverage table, discoveries, and remaining work. Set `Implemented by` to your worker name or ID and `Implemented at` to the implementation date.
+6. Commit the phase:
    git add -A
    git commit -m "P<n>: <phase name>"
-6. If `Draft PR` is not `none`, push the phase commit immediately: `git push`. Do not batch the push with later work.
-7. Do not run record-commit, close, or edit master.md; report the short hash to the coordinator. The coordinator records the commit and closes the phase.
-8. Reply through your harness's subagent result channel (in prime-agent, `await agent_message.send(message, receiver_role='parent')`; otherwise return the report as your final message) containing:
+7. If `Draft PR` is not `none`, push the phase commit immediately: `git push`. Do not batch the push with later work.
+8. Do not run record-commit, close, or edit master.md; report the short hash to the coordinator. The coordinator records the commit and closes the phase.
+9. Reply through your harness's subagent result channel (in prime-agent, `await agent_message.send(message, receiver_role='parent')`; otherwise return the report as your final message) containing:
    - verdict: addressed / partial / blocked
    - phase criteria met and evidence
    - master DoD items advanced (partial is expected until the final phase)

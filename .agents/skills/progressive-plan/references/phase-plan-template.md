@@ -24,6 +24,8 @@
 
 <What this phase delivers and how it moves the master objective forward. One or two sentences.>
 
+**End-to-end path:** S1 — <tracer bullet: entry point → new behavior → observable result. For a phase with no behavior change, write S1 — none: reason, and say what proves the behavior is unchanged.>
+
 ## 2. Scope
 
 In scope:
@@ -53,13 +55,13 @@ Out of scope:
 
 If a step reveals work outside this phase, report it and continue unless it blocks you.
 
-### S1 — <imperative title>
+### S1 — <imperative title for the thinnest end-to-end path>
 
 - Depends on: none
 - Files:
   - `path/to/file` (modify) — <symbol or area>
   - `path/to/new_file` (create) — <purpose>
-- Change: <precise change; outcomes and interfaces, not local mechanics>
+- Change: <wire the smallest path from the entry point through the changed layers to the observable result; later steps widen or deepen it. Do not implement one layer and defer the wiring.>
 - Acceptance:
   - [ ] <falsifiable result>
 - Verification: `<command>` — expected: <condition or exact output>

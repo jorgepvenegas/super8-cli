@@ -50,7 +50,7 @@ Reconcile these pairs:
 | Plan says | Check |
 |---|---|
 | Current phase `in_progress` | Is there a worker, changed files, a phase closeout, and a commit? |
-| Phase `ready` | Is `Approved by` set, and is the plan validated against the current master version? |
+| Phase `ready` | Is `Approved by` set, is the plan validated against the current master version, and does `Phase objective` name an end-to-end path at S1? |
 | Phase `done` | Does the recorded commit exist and is it an ancestor of HEAD? Is the verdict `addressed`? Does every A and claimed D have a `met` closeout row with evidence? Are all code-standards boxes checked? |
 | Working tree clean | Does `git status` agree? If dirty, identify which phase the changes belong to. |
 | Mode `yolo` | Does `Mode authorized by` name the user and date? Is the draft PR open and its head `plan/<slug>`? If either is missing, stop before continuing; do not auto-approve. |
@@ -78,7 +78,7 @@ The required sections and their order are in `../progressive-plan/references/mas
 
 For a missing `Code standards`, add the table from the master template and record the project's real format, lint, type-check, and test commands; write `none` only for a check the project does not have.
 
-If an older phase plan is missing a required section such as `Risks and unknowns`, add the section from `../progressive-plan/references/phase-plan-template.md` before continuing. Keep the existing content and status. Do not present a phase for approval or spawn a worker while `check` fails.
+If an older phase plan is missing a required section such as `Risks and unknowns`, or its `Phase objective` has no `**End-to-end path:**` line, add it from `../progressive-plan/references/phase-plan-template.md` before continuing. Keep the existing content and status. Do not present a phase for approval or spawn a worker while `check` fails.
 
 Legacy done phases may lack `Implemented by`, `Implemented at`, checked code-standards items, or a `met` closeout row. Do not invent evidence. Record a `plan-defect`, keep the original closeout and commit visible, and ask the user whether to accept the gap, add a corrective phase, or mark the plan `needs_replan`.
 

@@ -62,6 +62,7 @@ If `check` fails because the master predates a required section such as `Goal fl
 ### Phase-local changes
 
 - Update only the affected sections: objective, traceability, scope, entry conditions, steps, acceptance criteria, code standards check, or risks.
+- Keep S1 as the thinnest end-to-end path and keep the `**End-to-end path:**` line accurate. If the feedback changes the objective or step order, rewrite S1 before the later steps; do not split the phase into layers.
 - Keep every phase acceptance criterion traced to a master definition-of-done item.
 - If an acceptance criterion changes, update the traceability table and any master coverage claim it supports.
 - Add new constraints from the user to scope, entry conditions, or risks, so the implementer sees them.
@@ -108,7 +109,7 @@ python3 <progressive-plan-dir>/scripts/progressive_plan.py check docs/plans/<slu
 python3 <progressive-plan-dir>/scripts/progressive_plan.py status docs/plans/<slug>
 ```
 
-`check` now validates content, not just headings: no template placeholders, at least one step and acceptance criterion, traceability for every criterion, and every affecting discovery. Fix every error before re-presenting.
+`check` now validates content, not just headings: no template placeholders, at least one step and acceptance criterion, an end-to-end path that names S1, traceability for every criterion, and every affecting discovery. Fix every error before re-presenting.
 
 Commit the refined plan with a `plan: P<n> <name>` subject. If a draft PR is open, push it before presenting. If no draft PR exists and the master resume brief records no `PR: declined`, ask whether to open one so the user can read the refined plan on GitHub.
 
@@ -160,6 +161,7 @@ If the user pauses or rejects without actionable feedback, keep the phase `draft
 - **No stale phase plans.** Any master version bump revalidates every affected phase.
 - **No dropped discoveries.** Run `discoveries` for the current phase after ledger changes.
 - **No full rewrite for a small change.** Keep the diff reviewable.
+- **No layer-only phase.** A refinement cannot turn the phase into one layer and defer the wiring; S1 stays the end-to-end path.
 - **No version inflation.** Bump versions for semantic changes, not typos.
 - **No weakened quality gates.** Do not drop standards checks, tests, or acceptance criteria to make a plan approvable.
 - **No stale review copy.** Commit and push the refined plan before presenting it, or the draft PR shows the previous version.

@@ -3,6 +3,8 @@
 ## Planning
 
 - **Plan theater** — phases with no observable exit; the project can never be declared done.
+- **Horizontal phase** — a phase that completes one layer (schema, repository, API, or UI) and defers all usable behavior to a later phase. Plan the tracer bullet, the thinnest end-to-end path, first and widen it.
+- **Missing end-to-end path** — a phase objective that does not name the step and observable path it delivers; `approve` refuses it.
 - **Big-design-up-front** — writing every sub-plan before the first phase. Later plans are fiction.
 - **Empty approval** — approving a phase plan that still contains template placeholders. `approve` must run content validation.
 - **Outline mismatch** — treating a `planned` row with no plan as if it were ready, or requiring a plan before the phase starts. Use `add-phase --outline` and `write-plan`.
@@ -17,6 +19,7 @@
 - **Coordinator implementation** — writing product code in the coordinator instead of delegating an approved phase. Exceptions need explicit user approval and a recorded reason.
 - **Phase drift** — doing the next phase's work early because it is convenient.
 - **Scope creep** — accepting unrelated work or opportunistic fixes into an approved phase.
+- **Wiring last** — implementing layers in isolation and connecting them at the end; implement S1 as the end-to-end path first.
 - **New-work absorption** — doing a later phase's work inside the current phase instead of adding a new phase and planning it separately.
 - **Malformed rows** — a phase or ledger row with the wrong column count. The scripts flag these instead of skipping them.
 - **Unrecorded yolo** — auto-approving phases without `Mode: yolo` and the authorizing user in the master.

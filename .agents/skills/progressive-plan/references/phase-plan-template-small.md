@@ -24,6 +24,8 @@ Keep this phase to one outcome. Every criterion must trace to a master D item.
 
 <What this phase delivers, in one or two sentences.>
 
+**End-to-end path:** S1 — <tracer bullet: entry point → new behavior → observable result. For a phase with no behavior change, write S1 — none: reason, and say what proves the behavior is unchanged.>
+
 ## 2. Scope
 
 In scope:
@@ -50,12 +52,12 @@ Out of scope:
 
 ## 6. Steps
 
-### S1 — <imperative title>
+### S1 — <imperative title for the thinnest end-to-end path>
 
 - Depends on: none
 - Files:
   - `path/to/file` (modify) — <symbol or area>
-- Change: <precise change>
+- Change: <wire the smallest path from the entry point through the changed layers to the observable result; later steps widen or deepen it. Do not implement one layer and defer the wiring.>
 - Acceptance:
   - [ ] <falsifiable result>
 - Verification: `<command>` — expected: <condition>

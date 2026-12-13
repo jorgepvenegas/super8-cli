@@ -9,6 +9,7 @@ Use this with `scripts/resume_status.py`. Tick every item before the first edit.
 - [ ] Master `Mode` read. For `yolo`, `Mode authorized by` names the user and date, and the draft PR is open.
 - [ ] Master version matches every `ready`/`in_progress` phase plan's `Validated against master version`.
 - [ ] Current phase plan read in full.
+- [ ] The phase objective names its end-to-end path at S1.
 - [ ] `progressive_plan.py check` passes.
 - [ ] `progressive_plan.py discoveries <plan-dir> <phase>` run; every affecting ledger row appears in `Prior discoveries applied`.
 

@@ -121,6 +121,8 @@ flowchart LR
 
 Add a preview path that uses the parser and skips the writer.
 
+**End-to-end path:** S1 — `import --dry-run data.csv` → the parser reads rows → prints the count and writes nothing.
+
 ## 2. Scope
 
 In scope:
@@ -147,7 +149,7 @@ Out of scope:
 
 ## 6. Steps
 
-### S1 — Add the preview path
+### S1 — Add the dry-run preview path end to end
 
 - Depends on: none
 - Files:

@@ -8,6 +8,7 @@ A phase may move to `ready` only after the user has seen its plan and explicitly
 
 - Keep the phase `draft` and the master row `planned` while writing or refining the plan.
 - Run `progressive_plan.py check <plan-dir>`. A `ready`, `in_progress`, or `done` phase must have no template placeholders in its required sections.
+- A phase plan names its end-to-end path in `**End-to-end path:** S1 — ...`. S1 is the tracer bullet: the thinnest path through every layer the phase touches, not one layer of it. A pure refactor or migration records `none` with the reason and what proves the behavior is unchanged. `approve` refuses a plan without a valid path.
 - Ask directly: "Approve implementation of phase Pn?"
 - Silence, a prior "keep going", approval of the master, or approval of an earlier phase is not approval.
 - On explicit approval, run:
@@ -38,6 +39,7 @@ An approved phase is implemented by a subagent, not the coordinator.
 
 - The coordinator may edit plans, the master, and review artifacts. It must not edit product code for the phase.
 - Spawn one worker per phase with `references/worker-prompt-template.md`, absolute paths, the phase ID, the scope fence, and the approval record.
+- The worker implements S1 as the end-to-end path before widening it; it does not build a layer in isolation.
 - The worker changes only the files listed in the phase plan and reports anything else.
 - New work is classified, not absorbed:
   - required to meet this phase's acceptance criteria: amend the phase plan and send the worker back;
