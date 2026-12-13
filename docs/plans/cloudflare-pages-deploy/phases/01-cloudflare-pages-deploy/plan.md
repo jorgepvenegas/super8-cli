@@ -4,10 +4,10 @@
 - Phase: P1
 - Plan version: 2
 - Validated against master version: 3
-- Status: in_progress
+- Status: done
 - Approved by: Jorge Venegas
 - Approved at: 2026-12-13
-- Commit: pending
+- Commit: 096f951
 - Implementation mode: subagent
 - Implemented by: p1-worker
 - Implemented at: 2026-12-13

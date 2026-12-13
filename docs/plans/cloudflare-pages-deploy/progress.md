@@ -2,7 +2,7 @@
 
 > Generated from `master.md` and the phase plans. Do not edit by hand.
 
-Updated 2026-12-13 · master v3 · active · 0/1 phases done
+Updated 2026-12-13 · master v3 · complete · 1/1 phases done
 
 ## What this is
 
@@ -18,15 +18,15 @@ The browser Super 8 studio in `web/` is published on Cloudflare Pages at a `*.pa
 
 ## Where it stands
 
-- **Now — P1 Cloudflare Pages deploy**: Make `web/` deployable on Cloudflare Pages through Git integration: the build output carries a `_headers` file Cloudflare applies, the repo pins the Node version for Cloudflare's…
+- **Done — P1 Cloudflare Pages deploy**: web/ now ships a `_headers` file that Cloudflare Pages applies, the GitHub Pages deploy job is gone, and the README explains the one-time Cloudflare dashboard setup.
 
 ## Needs you
 
-- Fix the plan check first: docs/plans/cloudflare-pages-deploy/phases/01-cloudflare-pages-deploy/plan.md: validated against master v2, master is v3; revalidate the phase plan
+- user reviews and approves the P1 plan
 
 ## Proof
 
-- Definition of done: 0/4 checked. Pending: D1, D2, D3, D4.
+- All 4 definition-of-done items are checked.
 - P1 proof: `wrangler pages dev dist` served `/` with the CSP and nosniff headers and an asset with `cache-control: public, max-age=31536000, immutable`; `npm run check` and `playwright test privacy` pass.
 
 ## Decisions worth knowing

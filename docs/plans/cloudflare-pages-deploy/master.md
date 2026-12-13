@@ -2,7 +2,7 @@
 
 - Plan ID: `cloudflare-pages-deploy`
 - Master version: 3
-- Status: active
+- Status: complete
 - Created: 2026-12-13
 - Source: user request (conversation, 2026-12-13): "use Cloudflare Pages to publish the web app of Super 8"
 - Size: medium
@@ -41,10 +41,10 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — `npm run build` emits `dist/_headers` that applies the same CSP as the `index.html` meta tag (plus `frame-ancestors 'none'`) and hardening headers to every path, and long-lived immutable caching to `/assets/*`; a unit test fails if the `_headers` CSP and the meta CSP drift apart — verify: `cd web && npm run build && test -f dist/_headers && npm test`
-- [ ] D2 — Cloudflare's Pages runtime serves `dist/` with those headers: `/` returns `content-security-policy` and `x-content-type-options: nosniff`, and an `/assets/*.js` file returns `cache-control: public, max-age=31536000, immutable` — verify: `cd web && npx --yes wrangler@4.173.1 pages dev dist --port 8788` then `curl -sI` on `/` and one asset
-- [ ] D3 — `.github/workflows/web.yml` has no GitHub Pages deploy job and still defines the paused check job (C13 unchanged) — verify: `! grep -nE 'deploy-pages|upload-pages-artifact|configure-pages' .github/workflows/web.yml && uvx --from actionlint-py actionlint .github/workflows/web.yml`
-- [ ] D4 — The README replaces "Deploy to GitHub Pages" with a Cloudflare Pages section giving the exact dashboard settings (root directory `web`, build command `npm run build`, output `dist`, production branch `main`, Node version from `web/.node-version`), branch previews, the headers file, and how to check the live headers; `web/.node-version` pins Node 24 to match CI — verify: `grep -n 'Cloudflare Pages' README.md && ! grep -n 'GitHub Pages' README.md && cat web/.node-version`
+- [x] D1 — `npm run build` emits `dist/_headers` that applies the same CSP as the `index.html` meta tag (plus `frame-ancestors 'none'`) and hardening headers to every path, and long-lived immutable caching to `/assets/*`; a unit test fails if the `_headers` CSP and the meta CSP drift apart — verify: `cd web && npm run build && test -f dist/_headers && npm test`
+- [x] D2 — Cloudflare's Pages runtime serves `dist/` with those headers: `/` returns `content-security-policy` and `x-content-type-options: nosniff`, and an `/assets/*.js` file returns `cache-control: public, max-age=31536000, immutable` — verify: `cd web && npx --yes wrangler@4.173.1 pages dev dist --port 8788` then `curl -sI` on `/` and one asset
+- [x] D3 — `.github/workflows/web.yml` has no GitHub Pages deploy job and still defines the paused check job (C13 unchanged) — verify: `! grep -nE 'deploy-pages|upload-pages-artifact|configure-pages' .github/workflows/web.yml && uvx --from actionlint-py actionlint .github/workflows/web.yml`
+- [x] D4 — The README replaces "Deploy to GitHub Pages" with a Cloudflare Pages section giving the exact dashboard settings (root directory `web`, build command `npm run build`, output `dist`, production branch `main`, Node version from `web/.node-version`), branch previews, the headers file, and how to check the live headers; `web/.node-version` pins Node 24 to match CI — verify: `grep -n 'Cloudflare Pages' README.md && ! grep -n 'GitHub Pages' README.md && cat web/.node-version`
 
 ## 4. Code standards
 
@@ -87,7 +87,7 @@ Write `none` only for a check the project does not have.
 
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
-| P1 | Cloudflare Pages deploy | web/ deploys to Cloudflare Pages via Git integration with security and cache headers; GitHub Pages job removed | none | in_progress | [plan](phases/01-cloudflare-pages-deploy/plan.md) |
+| P1 | Cloudflare Pages deploy | web/ deploys to Cloudflare Pages via Git integration with security and cache headers; GitHub Pages job removed | none | done | [plan](phases/01-cloudflare-pages-deploy/plan.md) |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
@@ -123,6 +123,7 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
+| P1 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | 096f951 | [report](phases/01-cloudflare-pages-deploy/plan.md) |
 
 ## 12. Resume brief
 
