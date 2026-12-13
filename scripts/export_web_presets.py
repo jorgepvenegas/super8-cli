@@ -15,7 +15,9 @@ from super8.models import (
     RESOLUTION_DIMENSIONS,
     STOCK_PRESETS,
     AspectMode,
+    AudioMode,
     FilmStock,
+    MediaInfo,
     RenderOptions,
     SpliceFlashMode,
     StockPreset,
@@ -45,6 +47,50 @@ def _mono_mixer(preset: StockPreset) -> list[float]:
     return [values[row * 4 + col] for row in range(3) for col in range(3)]
 
 
+def _audio_bitrate(mode: AudioMode) -> int:
+    """Return the AAC bitrate (bits/s) the CLI hands FFmpeg for `mode` on a clip with audio."""
+    info = MediaInfo(640, 480, 30.0, 2.0, True, "h264", "aac")
+    command = filtergraph.build_ffmpeg_command("in.mp4", "out.mp4", RenderOptions(audio=mode), info)
+    return int(command[command.index("-b:a") + 1].removesuffix("k")) * 1000
+
+
+def _audio_chain() -> dict[str, Any]:
+    """Return the vintage audio chain numbers parsed from the CLI's filter strings."""
+    voice, hiss, _mix = filtergraph._build_vintage_audio_chains()
+
+    def match(pattern: str, text: str) -> tuple[str, ...]:
+        found = re.search(pattern, text)
+        assert found is not None, pattern
+        return found.groups()
+
+    (sample_rate,) = match(r"sample_rates=(\d+)", voice)
+    voice_hp, voice_lp = match(r"highpass=f=(\d+),lowpass=f=(\d+)", voice)
+    attacks, decays, points, gain = match(
+        r"compand=attacks=([\d.]+):decays=([\d.]+):points=([^:]+):gain=([\d.]+)", voice
+    )
+    color, amplitude = match(r"anoisesrc=color=(\w+):amplitude=([\d.]+)", hiss)
+    hiss_hp, hiss_lp = match(r"highpass=f=(\d+),lowpass=f=(\d+)", hiss)
+    return {
+        "sample_rate": int(sample_rate),
+        "highpass_hz": float(voice_hp),
+        "lowpass_hz": float(voice_lp),
+        "compand": {
+            "attack": float(attacks),
+            "decay": float(decays),
+            "points": [[float(v) for v in pair.split("/")] for pair in points.split("|")],
+            "gain_db": float(gain),
+        },
+        "hiss": {
+            "color": color,
+            "amplitude": float(amplitude),
+            "highpass_hz": float(hiss_hp),
+            "lowpass_hz": float(hiss_lp),
+        },
+        "vintage_bitrate": _audio_bitrate(AudioMode.VINTAGE),
+        "keep_bitrate": _audio_bitrate(AudioMode.KEEP),
+    }
+
+
 def build_engine() -> dict[str, Any]:
     """Return the non-stock constants the look depends on, read from the CLI's own modules."""
     defaults = RenderOptions()
@@ -64,7 +110,10 @@ def build_engine() -> dict[str, Any]:
             "splice_flash": defaults.splice_flash.value,
             "preview_start": defaults.preview_start,
             "preview_seconds": defaults.preview_seconds,
+            "audio": defaults.audio.value,
         },
+        "audio_modes": [mode.value for mode in AudioMode],
+        "audio": _audio_chain(),
         # The bounds RenderOptions.__post_init__ enforces; tests/test_web_presets.py checks them.
         "ranges": {"grain": [0.0, 2.0], "wear": [0.0, 1.0]},
         # What the CLI actually hands FFmpeg for each stock, so the web never re-derives defaults.

@@ -30,6 +30,19 @@ export interface StockPreset {
 
 export type AspectMode = 'crop' | 'pillarbox' | 'original';
 export type SpliceFlashMode = 'none' | 'start' | 'end' | 'both';
+export type AudioMode = 'vintage' | 'keep' | 'silent';
+
+/** The vintage chain and AAC bitrates parsed from super8.filtergraph. */
+export interface AudioConstants {
+  sample_rate: number;
+  highpass_hz: number;
+  lowpass_hz: number;
+  /** Times in seconds; `points` are [input dB, output dB] pairs. */
+  compand: { attack: number; decay: number; points: [number, number][]; gain_db: number };
+  hiss: { color: string; amplitude: number; highpass_hz: number; lowpass_hz: number };
+  vintage_bitrate: number;
+  keep_bitrate: number;
+}
 
 /** [x_frac, drift_steps_px, period_s, phase_s, tone, base_alpha, min_wear] */
 export type ScratchTrack = [number, number[], number, number, string, number, number];
@@ -52,7 +65,10 @@ export interface EngineConstants {
     splice_flash: SpliceFlashMode;
     preview_start: number;
     preview_seconds: number | null;
+    audio: AudioMode;
   };
+  audio_modes: AudioMode[];
+  audio: AudioConstants;
   halation_luts: Record<string, number[][]>;
   mono_mixers: Record<string, number[]>;
   ranges: { grain: [number, number]; wear: [number, number] };

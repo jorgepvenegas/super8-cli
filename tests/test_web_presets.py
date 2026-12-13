@@ -10,7 +10,7 @@ import pytest
 
 from super8 import filtergraph
 from super8.errors import InvalidOptionError
-from super8.models import RESOLUTION_DIMENSIONS, FilmStock, RenderOptions
+from super8.models import RESOLUTION_DIMENSIONS, AudioMode, FilmStock, RenderOptions
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -108,3 +108,34 @@ def test_engine_exports_the_filters_the_cli_hands_ffmpeg() -> None:
     assert luts["kodachrome"] == [[170.0, 2.8], [200.0, 1.6], [230.0, 0.7]]
     assert mixers["plusx"] == [0.32, 0.56, 0.12] * 3
     assert mixers["nitrate"][:3] == [0.365, 0.638, 0.137]
+
+
+def test_engine_audio_section_matches_the_cli_filter_chain_and_bitrates() -> None:
+    audio = _engine()["audio"]
+    assert isinstance(audio, dict)
+    voice, hiss, _mix = filtergraph._build_vintage_audio_chains()
+    assert f"sample_rates={audio['sample_rate']}" in voice
+    assert f"highpass=f={audio['highpass_hz']:g},lowpass=f={audio['lowpass_hz']:g}" in voice
+    compand = audio["compand"]
+    points = "|".join(f"{x:g}/{y:g}" for x, y in compand["points"])
+    assert (
+        f"compand=attacks={compand['attack']:g}:decays={compand['decay']:g}"
+        f":points={points}:gain={compand['gain_db']:g}"
+    ) in voice
+    noise = audio["hiss"]
+    assert f"anoisesrc=color={noise['color']}:amplitude={noise['amplitude']:g}" in hiss
+    assert f"highpass=f={noise['highpass_hz']:g},lowpass=f={noise['lowpass_hz']:g}" in hiss
+    assert (audio["vintage_bitrate"], audio["keep_bitrate"]) == (128_000, 192_000)
+    assert _engine()["audio_modes"] == [m.value for m in AudioMode]
+    defaults = _engine()["defaults"]
+    assert isinstance(defaults, dict)
+    assert defaults["audio"] == RenderOptions().audio.value
+
+
+def test_changing_an_audio_constant_makes_check_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    chains = [
+        chain.replace("highpass=f=220", "highpass=f=250")
+        for chain in filtergraph._build_vintage_audio_chains()
+    ]
+    monkeypatch.setattr(filtergraph, "_build_vintage_audio_chains", lambda: chains)
+    assert export_web_presets.main(["--check"]) == 1

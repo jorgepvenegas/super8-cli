@@ -1,5 +1,6 @@
 import {
   ALL_FORMATS,
+  AudioBufferSource,
   BlobSource,
   BufferTarget,
   CanvasSource,
@@ -17,15 +18,18 @@ import {
   sourceTimeForSlot,
   type SourceGeometry,
 } from './framing';
+import { treatAudio, type TreatedAudio } from './audio';
 import { createLookRenderer } from './gl';
 import { frameLook, staticLook } from './look';
 import {
   engine,
   getPreset,
   type AspectMode,
+  type AudioMode,
   type FilmStock,
   type SpliceFlashMode,
 } from './presets';
+import { pickAudioCodec } from './support';
 
 export interface RenderOptions {
   stock: FilmStock;
@@ -39,6 +43,13 @@ export interface RenderOptions {
   previewStart: number;
   /** Rendered length in seconds, or null for everything after `previewStart`. */
   previewSeconds: number | null;
+  audio: AudioMode;
+}
+
+export interface RenderResult {
+  blob: Blob;
+  /** Why the export has no audio or a different codec than AAC; null when audio is as requested. */
+  audioNote: string | null;
 }
 
 /** The CLI's defaults (`RenderOptions()` in super8.models) for the given stock. */
@@ -55,6 +66,7 @@ export function defaultRenderOptions(stock: FilmStock): RenderOptions {
     spliceFlash: defaults.splice_flash,
     previewStart: defaults.preview_start,
     previewSeconds: defaults.preview_seconds,
+    audio: defaults.audio,
   };
 }
 
@@ -77,6 +89,11 @@ export function validateRenderOptions(options: RenderOptions): void {
   if (!engine.splice_flash_modes.includes(options.spliceFlash)) {
     throw new Error(
       `Unknown splice flash '${options.spliceFlash}'. Choose one of: ${engine.splice_flash_modes.join(', ')}.`,
+    );
+  }
+  if (!engine.audio_modes.includes(options.audio)) {
+    throw new Error(
+      `Unknown audio mode '${options.audio}'. Choose one of: ${engine.audio_modes.join(', ')}.`,
     );
   }
   if (!Number.isInteger(options.fps) || options.fps <= 0) {
@@ -103,17 +120,64 @@ export function validateRenderOptions(options: RenderOptions): void {
   }
 }
 
+interface PreparedAudio {
+  encoder: { source: AudioBufferSource; buffer: AudioBuffer } | null;
+  note: string | null;
+}
+
+/**
+ * Decodes the window of the source audio, treats it for `mode`, and picks its codec. Anything
+ * that leaves the export without audio (no track, undecodable, no encoder) comes back as a `note`
+ * so the page can say why; it never fails the render.
+ */
+async function prepareAudio(
+  input: Input,
+  mode: AudioMode,
+  start: number,
+  duration: number,
+): Promise<PreparedAudio> {
+  if (mode === 'silent') return { encoder: null, note: null };
+  const track = await input.getPrimaryAudioTrack();
+  if (!track) return { encoder: null, note: 'The source has no audio track.' };
+  if (!(await track.canDecode())) {
+    return { encoder: null, note: 'This browser cannot decode the source audio.' };
+  }
+  let treated: TreatedAudio;
+  try {
+    treated = await treatAudio(track, mode, start, duration);
+  } catch (error) {
+    return {
+      encoder: null,
+      note: `The source audio could not be decoded: ${error instanceof Error ? error.message : error}.`,
+    };
+  }
+  const { buffer, bitrate } = treated;
+  const choice = await pickAudioCodec({
+    channels: buffer.numberOfChannels,
+    sampleRate: buffer.sampleRate,
+    bitrate,
+  });
+  if (choice.codec === null) return { encoder: null, note: choice.note };
+  const source = new AudioBufferSource({
+    codec: choice.codec,
+    bitrate,
+    transform: { sampleRate: choice.sampleRate },
+  });
+  return { encoder: { source, buffer }, note: choice.note };
+}
+
 export async function renderVideo(
   file: File,
   options: RenderOptions,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
-): Promise<Blob> {
+): Promise<RenderResult> {
   validateRenderOptions(options);
   const preset = getPreset(options.stock);
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  let audioNote: string | null = null;
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('The file has no video track');
@@ -129,10 +193,6 @@ export async function renderVideo(
     const framing = framingFor(options.aspect, width, height, look.weave.margin, geometry);
     const renderer = createLookRenderer(look, framing, geometry);
 
-    const source = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH });
-    output.addVideoTrack(source, { frameRate: options.fps });
-    await output.start();
-
     const firstTimestamp = await track.getFirstTimestamp();
     const clipDuration = (await track.computeDuration()) - firstTimestamp;
     const window = previewWindow(clipDuration, options.previewStart, options.previewSeconds);
@@ -141,6 +201,18 @@ export async function renderVideo(
       { length: frameCount },
       (_, slot) => firstTimestamp + window.start + sourceTimeForSlot(slot, options.fps),
     );
+
+    const source = new CanvasSource(renderer.canvas, { codec: 'avc', quality: QUALITY_HIGH });
+    output.addVideoTrack(source, { frameRate: options.fps });
+    const audio = await prepareAudio(
+      input,
+      options.audio,
+      firstTimestamp + window.start,
+      window.duration,
+    );
+    if (audio.encoder) output.addAudioTrack(audio.encoder.source);
+    await output.start();
+    if (audio.encoder) await audio.encoder.source.add(audio.encoder.buffer);
 
     const sink = new VideoSampleSink(track);
     let index = 0;
@@ -159,11 +231,12 @@ export async function renderVideo(
       onProgress(index / frameCount);
     }
     await output.finalize();
+    audioNote = audio.note;
   } catch (error) {
     await output.cancel();
     throw error;
   } finally {
     input.dispose();
   }
-  return new Blob([target.buffer!], { type: 'video/mp4' });
+  return { blob: new Blob([target.buffer!], { type: 'video/mp4' }), audioNote };
 }

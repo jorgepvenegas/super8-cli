@@ -106,6 +106,7 @@ export interface UiOptions {
   grain: number;
   wear: number;
   spliceFlash: string;
+  audio: string;
   border: boolean;
   previewStart: number;
   previewSeconds: number;
@@ -128,6 +129,7 @@ export async function renderInBrowser(
     ['grain', '#grain'],
     ['wear', '#wear'],
     ['spliceFlash', '#splice-flash'],
+    ['audio', '#audio'],
     ['previewStart', '#preview-start'],
     ['previewSeconds', '#preview-seconds'],
   ];
@@ -138,7 +140,8 @@ export async function renderInBrowser(
       selector === '#stock' ||
       selector === '#resolution' ||
       selector === '#aspect' ||
-      selector === '#splice-flash'
+      selector === '#splice-flash' ||
+      selector === '#audio'
     ) {
       await page.selectOption(selector, String(value));
     } else {
@@ -179,4 +182,51 @@ export function regionMeansPerFrame(
     means.push(sum / frameBytes);
   }
   return means;
+}
+
+export interface AudioProbe {
+  codec: string;
+  channels: number;
+  sampleRate: number;
+  duration: number;
+}
+
+/** Every audio stream of `path`; empty when the file has none. */
+export function probeAudio(path: string): AudioProbe[] {
+  const json = JSON.parse(
+    execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', path]).toString(),
+  );
+  return json.streams
+    .filter((s: { codec_type: string }) => s.codec_type === 'audio')
+    .map((s: { codec_name: string; channels: number; sample_rate: string; duration: string }) => ({
+      codec: s.codec_name,
+      channels: s.channels,
+      sampleRate: Number(s.sample_rate),
+      duration: Number(s.duration),
+    }));
+}
+
+/** RMS level in dB (relative to full scale) of the audio of `path` after the ffmpeg filter. */
+export function audioRmsDb(path: string, filter = 'anull'): number {
+  const raw = execFileSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', path, '-vn', '-af', filter, '-ac', '1', '-ar', '44100'].concat([
+      '-f',
+      'f32le',
+      '-',
+    ]),
+    { maxBuffer: 1 << 28 },
+  );
+  const samples = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.length / 4));
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return 10 * Math.log10(sum / samples.length);
+}
+
+/** Energy above 8 kHz relative to the 300-3000 Hz band, in dB. */
+export function highBandRatioDb(path: string): number {
+  return (
+    audioRmsDb(path, 'highpass=f=8000,highpass=f=8000') -
+    audioRmsDb(path, 'highpass=f=300,lowpass=f=3000')
+  );
 }

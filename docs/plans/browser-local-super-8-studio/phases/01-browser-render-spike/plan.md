@@ -3,7 +3,7 @@
 - Plan ID: `browser-local-super-8-studio`
 - Phase: P1
 - Plan version: 1
-- Validated against master version: 6
+- Validated against master version: 21
 - Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
@@ -168,6 +168,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | Ledger | Discovery | Effect on this phase |
 |---|---|---|
 | None | `discoveries` returns no ledger rows for P1; this is the first phase | none |
+| L13 | Unmodelled FFmpeg details (recorded after P1 closed) | Not applicable: P1 had only the grade stage; accepted under C3 in P2 |
 
 ## 9. Code standards check
 

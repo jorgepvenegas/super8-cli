@@ -3,11 +3,11 @@
 - Plan ID: `browser-local-super-8-studio`
 - Phase: P2
 - Plan version: 1
-- Validated against master version: 15
-- Status: in_progress
+- Validated against master version: 21
+- Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: 1b30ea4
 - Implementation mode: subagent
 - Implemented by: p2-worker
 - Implemented at: 2026-12-12
@@ -212,6 +212,8 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L3 | Frame selection at-or-before; rotation and SAR ignored | S2 implements FFmpeg `fps` rounding plus rotation and pixel-aspect handling; A2 tests 30→18 and 24→18 |
 | L4 | e2e excluded from tsc for lack of `@types/node` | S6 adds `@types/node` and includes e2e in tsc; A5 |
 | L5 | Grade math duplicated in GLSL and the TS mirror | S3 removes `applyGrade` unless it is checked against real shader output; A5 |
+| L8 | P1 colorbalance lightness defect | Found and fixed during this phase; parity guard covers it |
+| L13 | Unmodelled FFmpeg details (4:2:0, bicubic, rounding) | Found during this phase; accepted under C3 with max diff 4.25/255 |
 
 ## 9. Code standards check
 

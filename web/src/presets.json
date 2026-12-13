@@ -890,7 +890,49 @@
       "wear": 0.0,
       "splice_flash": "none",
       "preview_start": 0.0,
-      "preview_seconds": null
+      "preview_seconds": null,
+      "audio": "vintage"
+    },
+    "audio_modes": [
+      "vintage",
+      "silent",
+      "keep"
+    ],
+    "audio": {
+      "sample_rate": 44100,
+      "highpass_hz": 220.0,
+      "lowpass_hz": 4800.0,
+      "compand": {
+        "attack": 0.02,
+        "decay": 0.25,
+        "points": [
+          [
+            -80.0,
+            -80.0
+          ],
+          [
+            -30.0,
+            -20.0
+          ],
+          [
+            -10.0,
+            -6.0
+          ],
+          [
+            0.0,
+            -2.0
+          ]
+        ],
+        "gain_db": 2.0
+      },
+      "hiss": {
+        "color": "pink",
+        "amplitude": 0.012,
+        "highpass_hz": 180.0,
+        "lowpass_hz": 3600.0
+      },
+      "vintage_bitrate": 128000,
+      "keep_bitrate": 192000
     },
     "ranges": {
       "grain": [

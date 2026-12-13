@@ -14,6 +14,7 @@ describe('defaultRenderOptions', () => {
       spliceFlash: 'none',
       previewStart: 0,
       previewSeconds: null,
+      audio: 'vintage',
     });
   });
 });
@@ -35,6 +36,7 @@ describe('validateRenderOptions', () => {
     [{ resolution: '4k' }, 'Unknown resolution'],
     [{ aspect: 'stretch' as never }, 'Unknown aspect'],
     [{ spliceFlash: 'middle' as never }, 'Unknown splice flash'],
+    [{ audio: 'loud' as never }, 'Unknown audio mode'],
     [{ fps: 0 }, 'fps must be a positive integer'],
     [{ fps: 18.5 }, 'fps must be a positive integer'],
     [{ grain: 2.01 }, 'grain must be between 0 and 2'],

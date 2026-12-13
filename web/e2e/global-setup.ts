@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { resolve } from 'node:path';
 import { fixturePath } from './probe';
 
 function ffmpeg(args: string[]): void {
@@ -74,6 +75,46 @@ function patternClip(out: string, size: string): void {
   ]);
 }
 
+/**
+ * A 2 s 640x480 clip with stereo audio: 440 Hz on the left, 2.5 kHz on the right, and white noise
+ * at -30 dB on both, so there is energy above 8 kHz for the band-limit to remove. `rate` is the
+ * audio sample rate.
+ */
+function audioClip(out: string, rate: number): void {
+  ffmpeg([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=640x480:r=30:d=2',
+    '-f',
+    'lavfi',
+    '-i',
+    `sine=f=440:r=${rate}:d=2`,
+    '-f',
+    'lavfi',
+    '-i',
+    `sine=f=2500:r=${rate}:d=2`,
+    '-f',
+    'lavfi',
+    '-i',
+    `anoisesrc=color=white:amplitude=0.0316:r=${rate}:d=2:seed=1`,
+    '-filter_complex',
+    '[3]asplit=2[n1][n2];[1][n1]amix=inputs=2:normalize=0[l];[2][n2]amix=inputs=2:normalize=0[r];[l][r]amerge=inputs=2[a]',
+    '-map',
+    '0:v',
+    '-map',
+    '[a]',
+    ...BT709_TAGS,
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    out,
+  ]);
+}
+
 /** Generates every synthetic e2e clip; nothing third-party is committed. */
 export default function globalSetup(): void {
   mkdirSync(dirname(fixturePath('gray.mp4')), { recursive: true });
@@ -111,4 +152,24 @@ export default function globalSetup(): void {
   ]);
   patternClip(fixturePath('wide.mp4'), '1280x720');
   patternClip(fixturePath('tall.mp4'), '720x1280');
+  audioClip(fixturePath('av.mp4'), 44100);
+  audioClip(fixturePath('av48.mp4'), 48000);
+  // The CLI's vintage audio on the same clip, for the audio parity check.
+  execFileSync(
+    'uv',
+    [
+      'run',
+      '--no-sync',
+      'super8',
+      fixturePath('av.mp4'),
+      '--audio',
+      'vintage',
+      '--resolution',
+      '480p',
+      '-o',
+      fixturePath('av-cli-vintage.mp4'),
+      '-y',
+    ],
+    { cwd: resolve('..'), stdio: 'inherit' },
+  );
 }

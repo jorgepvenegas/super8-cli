@@ -1,7 +1,7 @@
 # Master Plan — Browser-Local Super 8 Studio
 
 - Plan ID: `browser-local-super-8-studio`
-- Master version: 15
+- Master version: 23
 - Status: active
 - Created: 2026-12-12
 - Source: user request (conversation, 2026-12-12)
@@ -93,8 +93,8 @@ flowchart LR
 | ID | Phase | Outcome | Depends on | Status | Plan |
 |---|---|---|---|---|---|
 | P1 | Browser Render Spike | In-browser decode → WebGL2 Kodachrome grade → H.264 MP4, with presets exported from Python and a Chrome e2e test | none | done | [plan](phases/01-browser-render-spike/plan.md) |
-| P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | in_progress | [plan](phases/02-full-super-8-look-in-shaders/plan.md) |
-| P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | planned | pending |
+| P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | done | [plan](phases/02-full-super-8-look-in-shaders/plan.md) |
+| P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | in_progress | [plan](phases/03-browser-audio-treatment/plan.md) |
 | P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | planned | pending |
 | P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | planned | pending |
 
@@ -116,6 +116,8 @@ Append-only. Supersede a decision with a new row; never delete history.
 | C7 | 2026-12-12 | Privacy: no runtime third-party requests; all dependencies are bundled; the CSP meta restricts `connect-src 'self'`; a Playwright test asserts no off-origin requests | Makes the privacy promise verifiable | P1, P4, P5 |
 | C8 | 2026-12-12 | The preset export also carries engine constants: resolution presets, RenderOptions defaults and ranges, wear scratch/dust tables, splice-flash bands and duration, and the reference short edge and sprocket aspect. They are read from super8.models and super8.filtergraph (the private module constants included) and are never retyped in TS | Extends C6 single source to every number the look depends on without changing src/super8 | P2-P4 |
 | C9 | 2026-12-12 | Browser export maps no CRF; the encoder uses Mediabunny QUALITY_HIGH. crf stays a CLI-only option | WebCodecs exposes bitrate/quality, not x264 CRF; D3 does not list crf | P2,P4 |
+| C10 | 2026-12-12 | Audio fallback: when AAC (mp4a.40.2) can't be encoded, use Opus in MP4. If no audio codec can be encoded, the export is video-only and the UI says why. No silent failure | Safari AudioEncoder AAC support is unverified (R1, L6); keep export working everywhere WebCodecs video works | P3,P4 |
+| C11 | 2026-12-12 | Audio DSP is pure TypeScript on Float32Array: RBJ Butterworth biquads, an af_compand port, and seeded pink noise. OfflineAudioContext is used only for decoding, resampling to 44.1 kHz, and downmixing to mono | WebAudio BiquadFilter Q semantics and DynamicsCompressor differ from FFmpeg; pure DSP is deterministic and unit-testable in Vitest | P3 |
 
 ## 9. Discovery ledger
 
@@ -130,6 +132,12 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 | L5 | 2026-12-12 | P1 | P2 | Grade math is duplicated in the GLSL shader and the TS mirror applyGrade used by unit tests; the mirror can drift from the shader | next-phase-amend | P2 parity test exercises the real shader; keep the TS mirror only if it still earns its place | open |
 | L6 | 2026-12-12 | P1 | P3 | Chrome 158 AudioEncoder supports mp4a.40.2 only in a secure context (localhost and https OK); Safari unchecked | note | P3 verifies Safari support and records fallback (R1) | open |
 | L7 | 2026-12-12 | P1 | P4 | Production bundle is 544 kB (Vite >500 kB warning); output is buffered in memory via BufferTarget | note | P4 streams output to disk where File System Access is available (R3) and may lazy-load the engine | open |
+| L8 | 2026-12-12 | P2 | P2 | P1 colorbalance shader used lightness=(max+min)/2; libavfilter uses max+min (0..2). Fixed in P2; caused first parity miss | plan-defect | Fixed in P2; parity guard now covers it | open |
+| L9 | 2026-12-12 | P2 | P4 | Renderer API for preview: staticLook+framingFor once, createLookRenderer(look, framing, source) -> {canvas, draw(frame, frameLook, frameIndex)}; rebuild on stock/resolution/aspect/grain/border change; wear/splice/time are per-frame. Unstyled before-framing is not exposed yet | next-phase-amend | P4 plan uses this API for live preview and adds an unstyled framing path for before/after | open |
+| L10 | 2026-12-12 | P2 | P4 | Throughput headless Chrome on dev Mac: 91/89/40 fps at 480p/720p/1080p end to end | note | Live preview can render on demand per scrub without a worker | open |
+| L11 | 2026-12-12 | P2 | P3 | renderVideo uses previewWindow and frame grid from framing.ts; audio must be trimmed to the same window and added to the same Output before output.start() | next-phase-amend | P3 plan trims audio to previewWindow and adds the track before start | open |
+| L12 | 2026-12-12 | P2 | P4,P5 | Untagged 1280x720 clips decode as BT.709 in Chrome but BT.601 in FFmpeg (~12/255 green diff on Kodachrome); tagged and 640x480 clips match | note | Document in README as a known difference; not a parity-suite case | open |
+| L13 | 2026-12-12 | P2 | all | Not modelled by choice: 4:2:0 subsampling, FFmpeg bicubic scaler, non-square pixels in original-mode sizing, stage-wise 8-bit rounding | note | Accepted under C3 by-eye parity; max diff 4.25/255 | open |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -148,12 +156,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 633ef74 | [report](phases/01-browser-render-spike/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 1b30ea4 | [report](phases/02-full-super-8-look-in-shaders/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P2
-- Last verdict: P1 addressed
-- Next action: P2 implementation by worker
+- Current phase: P3
+- Last verdict: P2 addressed
+- Next action: P3 implementation by worker
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/8
 - Last updated: 2026-12-12

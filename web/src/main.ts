@@ -5,6 +5,7 @@ import {
   engine,
   stocks,
   type AspectMode,
+  type AudioMode,
   type SpliceFlashMode,
 } from './engine/presets';
 
@@ -17,12 +18,14 @@ const fpsInput = query<HTMLInputElement>('#fps');
 const grainInput = query<HTMLInputElement>('#grain');
 const wearInput = query<HTMLInputElement>('#wear');
 const spliceFlashSelect = query<HTMLSelectElement>('#splice-flash');
+const audioSelect = query<HTMLSelectElement>('#audio');
 const borderInput = query<HTMLInputElement>('#border');
 const previewStartInput = query<HTMLInputElement>('#preview-start');
 const previewSecondsInput = query<HTMLInputElement>('#preview-seconds');
 const form = query<HTMLFormElement>('#controls');
 const renderButton = query<HTMLButtonElement>('#render');
 const progress = query<HTMLElement>('#progress');
+const audioNote = query<HTMLElement>('#audio-note');
 const download = query<HTMLAnchorElement>('#download');
 const unsupported = query<HTMLElement>('#unsupported');
 
@@ -31,6 +34,7 @@ for (const preset of stocks) {
 }
 for (const name of Object.keys(engine.resolutions)) resolutionSelect.add(new Option(name));
 for (const mode of engine.aspect_modes) aspectSelect.add(new Option(mode));
+for (const mode of engine.audio_modes) audioSelect.add(new Option(mode));
 for (const mode of engine.splice_flash_modes) spliceFlashSelect.add(new Option(mode));
 
 const defaults = defaultRenderOptions(defaultStock);
@@ -41,6 +45,7 @@ fpsInput.value = String(defaults.fps);
 grainInput.value = String(defaults.grain);
 wearInput.value = String(defaults.wear);
 spliceFlashSelect.value = defaults.spliceFlash;
+audioSelect.value = defaults.audio;
 borderInput.checked = defaults.border;
 previewStartInput.value = String(defaults.previewStart);
 previewSecondsInput.value = defaults.previewSeconds === null ? '' : String(defaults.previewSeconds);
@@ -57,6 +62,7 @@ function readOptions(): RenderOptions {
     spliceFlash: spliceFlashSelect.value as SpliceFlashMode,
     previewStart: Number(previewStartInput.value),
     previewSeconds: previewSecondsInput.value === '' ? null : Number(previewSecondsInput.value),
+    audio: audioSelect.value as AudioMode,
   };
 }
 
@@ -70,8 +76,9 @@ form.addEventListener('submit', async (event) => {
   if (!file) return;
   renderButton.disabled = true;
   download.hidden = true;
+  audioNote.textContent = '';
   try {
-    const blob = await renderVideo(
+    const { blob, audioNote: note } = await renderVideo(
       file,
       readOptions(),
       (fraction) => (progress.textContent = `Rendering ${Math.round(fraction * 100)}%`),
@@ -80,6 +87,7 @@ form.addEventListener('submit', async (event) => {
     download.href = URL.createObjectURL(blob);
     download.download = 'super8.mp4';
     download.hidden = false;
+    audioNote.textContent = note ?? '';
     progress.textContent = 'Done';
   } catch (error) {
     progress.textContent = `Render failed: ${error instanceof Error ? error.message : error}`;
