@@ -1,8 +1,8 @@
 # Master Plan — Browser-Local Super 8 Studio
 
 - Plan ID: `browser-local-super-8-studio`
-- Master version: 36
-- Status: active
+- Master version: 38
+- Status: complete
 - Created: 2026-12-12
 - Source: user request (conversation, 2026-12-12)
 - Size: large
@@ -31,15 +31,15 @@ flowchart LR
 
 ## 3. Definition of done
 
-- [ ] D1 — `web/` builds into a static `dist/` folder (HTML, JS, CSS, WASM-free) that runs from any static host, with every runtime asset bundled and same-origin — verify: `cd web && npm ci && npm run build && ls dist/index.html`
-- [ ] D2 — Privacy: loading, previewing, and exporting a clip sends no network request outside the page origin, and the page's Content-Security-Policy restricts `connect-src` to `'self'` — verify: `cd web && npx playwright test privacy`
-- [ ] D3 — A browser render produces a playable H.264 MP4 for every one of the 17 stocks and for every video option the CLI has (resolution, aspect crop/pillarbox/original, fps, grain, border, wear, splice flash, preview start/length), with the expected dimensions, fps, and duration — verify: `cd web && npx playwright test render` (asserts container metadata of each output)
-- [ ] D4 — Look parity: for every stock, browser frames match `super8` CLI reference frames by eye on a generated side-by-side contact sheet, and the grade-only mean per-channel difference stays within the tolerance recorded in P2 — verify: `cd web && npm run parity` → numeric check passes and `web/parity-out/contact-sheet.png` is reviewed
-- [ ] D5 — Audio: `vintage` gives band-limited, compressed, hiss-mixed mono AAC; `keep` gives the source audio as AAC; `silent`, or a source with no audio, gives no audio track — verify: `cd web && npx playwright test audio`
-- [ ] D6 — Studio UI: pick a file or drag and drop it, stock cards with the decade filter, every option control, a live before/after canvas preview that updates without exporting, export with progress and cancel, a saved MP4, and a clear message on browsers without WebCodecs — verify: `cd web && npx playwright test studio`
-- [ ] D7 — Presets have one source: web stock data is generated from `super8.models`, and a test fails when the generated file is out of date — verify: `uv run --no-sync pytest tests/test_web_presets.py`
-- [ ] D8 — The FastAPI studio is removed (`src/super8/web/`, `super8-ui`, the `ui` extra, and its tests), the `super8` CLI behaves the same as before, and the Python standards pass — verify: `test ! -d src/super8/web && uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
-- [ ] D9 — `.github/workflows/web.yml` defines the web and Python checks job (macOS, C12) and a Pages deploy job gated to pushes to `main`. Its automatic triggers are commented out per C13, so it is manual-dispatch only. The README documents the browser studio, supported browsers, privacy guarantees, and how to re-enable CI and Pages — verify: `uvx --from actionlint-py actionlint .github/workflows/web.yml && cd web && npm run check`
+- [x] D1 — `web/` builds into a static `dist/` folder (HTML, JS, CSS, WASM-free) that runs from any static host, with every runtime asset bundled and same-origin — verify: `cd web && npm ci && npm run build && ls dist/index.html`
+- [x] D2 — Privacy: loading, previewing, and exporting a clip sends no network request outside the page origin, and the page's Content-Security-Policy restricts `connect-src` to `'self'` — verify: `cd web && npx playwright test privacy`
+- [x] D3 — A browser render produces a playable H.264 MP4 for every one of the 17 stocks and for every video option the CLI has (resolution, aspect crop/pillarbox/original, fps, grain, border, wear, splice flash, preview start/length), with the expected dimensions, fps, and duration — verify: `cd web && npx playwright test render` (asserts container metadata of each output)
+- [x] D4 — Look parity: for every stock, browser frames match `super8` CLI reference frames by eye on a generated side-by-side contact sheet, and the grade-only mean per-channel difference stays within the tolerance recorded in P2 — verify: `cd web && npm run parity` → numeric check passes and `web/parity-out/contact-sheet.png` is reviewed
+- [x] D5 — Audio: `vintage` gives band-limited, compressed, hiss-mixed mono AAC; `keep` gives the source audio as AAC; `silent`, or a source with no audio, gives no audio track — verify: `cd web && npx playwright test audio`
+- [x] D6 — Studio UI: pick a file or drag and drop it, stock cards with the decade filter, every option control, a live before/after canvas preview that updates without exporting, export with progress and cancel, a saved MP4, and a clear message on browsers without WebCodecs — verify: `cd web && npx playwright test studio`
+- [x] D7 — Presets have one source: web stock data is generated from `super8.models`, and a test fails when the generated file is out of date — verify: `uv run --no-sync pytest tests/test_web_presets.py`
+- [x] D8 — The FastAPI studio is removed (`src/super8/web/`, `super8-ui`, the `ui` extra, and its tests), the `super8` CLI behaves the same as before, and the Python standards pass — verify: `test ! -d src/super8/web && uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
+- [x] D9 — `.github/workflows/web.yml` defines the web and Python checks job (macOS, C12) and a Pages deploy job gated to pushes to `main`. Its automatic triggers are commented out per C13, so it is manual-dispatch only. The README documents the browser studio, supported browsers, privacy guarantees, and how to re-enable CI and Pages — verify: `uvx --from actionlint-py actionlint .github/workflows/web.yml && cd web && npm run check`
 
 ## 4. Code standards
 
@@ -96,7 +96,7 @@ flowchart LR
 | P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | done | [plan](phases/02-full-super-8-look-in-shaders/plan.md) |
 | P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | done | [plan](phases/03-browser-audio-treatment/plan.md) |
 | P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | done | [plan](phases/04-private-browser-studio-ui/plan.md) |
-| P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | in_progress | [plan](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
+| P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | done | [plan](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
@@ -151,6 +151,8 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 | L22 | 2026-12-12 | P4 | all | Shared mediabunny chunk is 465 kB (35 kB under Vite warning); live preview main-thread with 80 ms debounce; long-GOP sources unmeasured | note | Accepted; revisit only if users report slow scrubbing | open |
 | L23 | 2026-12-12 | P5 | P5 | Chrome on the ubuntu CI runner has no AAC AudioEncoder; the studio correctly falls back to Opus (C10), but audio.spec.ts asserts AAC, so 3 specs fail in CI (run 49076801649). H.264 encode works there; 58/61 specs pass | plan-defect | Blocked: user decides how D5 AAC assertions are verified in CI | open |
 | L24 | 2026-12-12 | P5 | P5 | actions/upload-artifact rejects ':' in filenames such as web/test-results/fixtures/matrix-tall.mp4-original-on-9:16.mp4, so the failure-artifact upload fails | phase-amend | Exclude web/test-results/fixtures from the artifact path when P5 resumes | open |
+| L25 | 2026-12-13 | P5 | P5 | Homebrew ffmpeg lacks drawtext; workflow installs keg-only ffmpeg-full and prepends its bin to GITHUB_PATH. Unconfirmed on a runner because the rerun was cancelled while queued (C13) | note | Confirm on first manual workflow_dispatch run after re-enabling | open |
+| L26 | 2026-12-13 | P5 | P5 | With triggers paused, deploy never runs automatically; Pages must be enabled once by a human and the triggers uncommented | note | Documented in README and PR body | open |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -172,12 +174,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 | P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 1b30ea4 | [report](phases/02-full-super-8-look-in-shaders/plan.md) |
 | P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 46aad1d | [report](phases/03-browser-audio-treatment/plan.md) |
 | P4 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6, A7 | dd6295e | [report](phases/04-private-browser-studio-ui/plan.md) |
+| P5 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | a25adbd | [report](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P5
-- Last verdict: P5 unblocked by C12
-- Next action: P5 worker applies C12 and L24, gets CI green, runs S5 and the closeout
+- Current phase: none (all phases done)
+- Last verdict: P5 addressed
+- Next action: End of plan: condense, archive, update draft PR 8
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/8
 - Last updated: 2026-12-12

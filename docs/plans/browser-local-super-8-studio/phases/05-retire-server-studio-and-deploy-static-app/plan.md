@@ -3,11 +3,11 @@
 - Plan ID: `browser-local-super-8-studio`
 - Phase: P5
 - Plan version: 3
-- Validated against master version: 36
-- Status: in_progress
+- Validated against master version: 38
+- Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: a25adbd
 - Implementation mode: subagent
 - Implemented by: p5-worker
 - Implemented at: 2026-12-13
@@ -168,6 +168,8 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L22 | Chunk size, main-thread preview | Not applicable; no change |
 | L23 | Ubuntu Chrome lacks AAC encoding; audio specs fail in CI | Found during this phase; blocks A3 and A5 until the user decides |
 | L24 | upload-artifact rejects colons in fixture names | Found during this phase; S3 excludes fixtures from the artifact upload on resume |
+| L25 | ffmpeg-full needed for drawtext on macOS; unconfirmed on runner | Found and applied during this phase (S3) |
+| L26 | Paused triggers mean no automatic deploy | Found during this phase; README documents re-enabling |
 
 ## 9. Code standards check
 
