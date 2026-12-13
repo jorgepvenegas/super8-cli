@@ -123,7 +123,7 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | 096f951 | [report](phases/01-cloudflare-pages-deploy/plan.md) |
+| P1 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | db4ecae | [report](phases/01-cloudflare-pages-deploy/plan.md) |
 
 ## 12. Resume brief
 
