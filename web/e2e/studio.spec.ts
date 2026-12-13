@@ -65,6 +65,41 @@ test.describe('loading a clip', () => {
     await expect(page.locator('#still-stage.is-ready')).toBeVisible();
   });
 
+  test('a file chosen before the studio has loaded is loaded once it is ready', async ({
+    page,
+  }) => {
+    await page.route('**/assets/studio-*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto('/');
+    await expect(page.locator('.stock-card')).toHaveCount(0);
+    await page.setInputFiles('#file-input', fixturePath('av.mp4'));
+    await expect(page.locator('#clip-filename')).toHaveText('av.mp4');
+    await expect(page.locator('#still-stage.is-ready')).toBeVisible();
+  });
+
+  test('a file dropped before the studio has loaded is loaded once it is ready', async ({
+    page,
+  }) => {
+    await page.route('**/assets/studio-*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto('/');
+    await expect(page.locator('.stock-card')).toHaveCount(0);
+    const bytes = readFileSync(fixturePath('av.mp4')).toString('base64');
+    const dataTransfer = await page.evaluateHandle((base64) => {
+      const buffer = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([buffer], 'early-drop.mp4', { type: 'video/mp4' }));
+      return transfer;
+    }, bytes);
+    await page.dispatchEvent('#upload-dropzone', 'drop', { dataTransfer });
+    await expect(page.locator('#clip-filename')).toHaveText('early-drop.mp4');
+    await expect(page.locator('#still-stage.is-ready')).toBeVisible();
+  });
+
   test('a file that is not a video shows an error and stays on the start screen', async ({
     page,
   }) => {

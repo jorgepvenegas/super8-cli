@@ -1,7 +1,7 @@
 # Master Plan — Browser-Local Super 8 Studio
 
 - Plan ID: `browser-local-super-8-studio`
-- Master version: 27
+- Master version: 36
 - Status: active
 - Created: 2026-12-12
 - Source: user request (conversation, 2026-12-12)
@@ -39,7 +39,7 @@ flowchart LR
 - [ ] D6 — Studio UI: pick a file or drag and drop it, stock cards with the decade filter, every option control, a live before/after canvas preview that updates without exporting, export with progress and cancel, a saved MP4, and a clear message on browsers without WebCodecs — verify: `cd web && npx playwright test studio`
 - [ ] D7 — Presets have one source: web stock data is generated from `super8.models`, and a test fails when the generated file is out of date — verify: `uv run --no-sync pytest tests/test_web_presets.py`
 - [ ] D8 — The FastAPI studio is removed (`src/super8/web/`, `super8-ui`, the `ui` extra, and its tests), the `super8` CLI behaves the same as before, and the Python standards pass — verify: `test ! -d src/super8/web && uv run --no-sync ruff format --check . && uv run --no-sync ruff check . && uv run --no-sync mypy src tests && uv run --no-sync pytest`
-- [ ] D9 — A GitHub Actions workflow runs the web checks on pull requests and deploys `web/dist` to GitHub Pages on pushes to `main`, and the README documents the browser studio, supported browsers, and its privacy guarantees — verify: `cat .github/workflows/web.yml` review + `cd web && npm run check` (format, typecheck, unit tests, build)
+- [ ] D9 — `.github/workflows/web.yml` defines the web and Python checks job (macOS, C12) and a Pages deploy job gated to pushes to `main`. Its automatic triggers are commented out per C13, so it is manual-dispatch only. The README documents the browser studio, supported browsers, privacy guarantees, and how to re-enable CI and Pages — verify: `uvx --from actionlint-py actionlint .github/workflows/web.yml && cd web && npm run check`
 
 ## 4. Code standards
 
@@ -95,8 +95,8 @@ flowchart LR
 | P1 | Browser Render Spike | In-browser decode → WebGL2 Kodachrome grade → H.264 MP4, with presets exported from Python and a Chrome e2e test | none | done | [plan](phases/01-browser-render-spike/plan.md) |
 | P2 | Full Super 8 Look in Shaders | All 17 stocks and every video option render in the browser and match CLI reference frames by eye | P1 | done | [plan](phases/02-full-super-8-look-in-shaders/plan.md) |
 | P3 | Browser Audio Treatment | Vintage, keep, and silent audio modes work in browser renders, with the vintage band-limited, compressed, hiss-mixed sound | P1 | done | [plan](phases/03-browser-audio-treatment/plan.md) |
-| P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | in_progress | [plan](phases/04-private-browser-studio-ui/plan.md) |
-| P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | planned | pending |
+| P4 | Private Browser Studio UI | Static studio: local clip, stock/option controls, live before/after preview, export with progress; no media leaves the device | P2,P3 | done | [plan](phases/04-private-browser-studio-ui/plan.md) |
+| P5 | Retire Server Studio and Deploy Static App | The FastAPI studio is removed, the CLI is unchanged, a GitHub Pages workflow builds and deploys web/, and the README documents the browser studio | P4 | in_progress | [plan](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
 
 Status: `planned`, `ready` (approved), `in_progress`, `done`, `blocked`, `needs_replan`, `superseded`.
 Keep later phases `planned` until their plan is written. Write each plan with `add-phase --outline` then `write-plan` just before the phase starts, and stop for approval unless the master records `Mode: yolo`. `Parallel safe: yes` in a phase plan allows intentional work before its dependencies finish.
@@ -118,6 +118,8 @@ Append-only. Supersede a decision with a new row; never delete history.
 | C9 | 2026-12-12 | Browser export maps no CRF; the encoder uses Mediabunny QUALITY_HIGH. crf stays a CLI-only option | WebCodecs exposes bitrate/quality, not x264 CRF; D3 does not list crf | P2,P4 |
 | C10 | 2026-12-12 | Audio fallback: when AAC (mp4a.40.2) can't be encoded, use Opus in MP4. If no audio codec can be encoded, the export is video-only and the UI says why. No silent failure | Safari AudioEncoder AAC support is unverified (R1, L6); keep export working everywhere WebCodecs video works | P3,P4 |
 | C11 | 2026-12-12 | Audio DSP is pure TypeScript on Float32Array: RBJ Butterworth biquads, an af_compand port, and seeded pink noise. OfflineAudioContext is used only for decoding, resampling to 44.1 kHz, and downmixing to mono | WebAudio BiquadFilter Q semantics and DynamicsCompressor differ from FFmpeg; pure DSP is deterministic and unit-testable in Vitest | P3 |
+| C12 | 2026-12-13 | The CI check job runs on macos-latest, which has Google Chrome with AAC AudioEncoder, so the D5 AAC assertions run unchanged in CI. The deploy job may stay on ubuntu-latest | User choice 2026-12-13 resolving L23; keeps tests unweakened; repo is public so macOS minutes are free | P5 |
+| C13 | 2026-12-13 | GitHub CI is paused. In .github/workflows/web.yml the pull_request and push triggers are commented out, leaving workflow_dispatch only, so nothing runs or deploys automatically. P5 and D9 are verified by actionlint plus the local suites, not by a green PR check. Re-enabling the triggers is follow-up work for a human | User request 2026-12-13: macOS runners queue too long; ignore CI on GitHub for now | P5 |
 
 ## 9. Discovery ledger
 
@@ -142,6 +144,13 @@ Append-only. One row per discovery that changed or could change a plan. Use `not
 | L15 | 2026-12-12 | P3 | P4 | Audio API: RenderOptions.audio (default vintage); renderVideo returns {blob, audioNote}; audio fully decoded before output.start() so progress is static during that step; treatAudio returns an AudioBuffer usable for preview playback; vintageChain is synchronous on the main thread | next-phase-amend | P4 shows audioNote, reports an audio-preparing progress state, and may play treatAudio output for preview | open |
 | L16 | 2026-12-12 | P3 | P3 | Mono downmix done in TS at 1/sqrt(n) per channel (WebAudio's 0.5 downmix was 2.37 dB under CLI); OfflineAudioContext only resamples | note | Recorded as P3 deviation; narrows C11 | open |
 | L17 | 2026-12-12 | P3 | P5 | Playwright WebKit 2388 (Safari 27.2 engine) reports AudioEncoder supports mp4a.40.2 and opus; real Safari not run | note | R1 mitigated; README lists Safari as supported with this caveat | open |
+| L18 | 2026-12-12 | P4 | P5 | FastAPI studio leftovers to remove: src/super8/web/ (incl static), tests/test_web_api.py, test_web_ui.py, test_ui_launcher.py, pyproject ui extra and super8-ui script, README studio sections | next-phase-amend | P5 S1 removes them | open |
+| L19 | 2026-12-12 | P4 | P5 | README facts: needs WebCodecs VideoDecoder + VideoEncoder(H.264) + WebGL2 OffscreenCanvas; Chrome/Edge tested, Safari via WebKit evidence only; AVI not accepted; CSP connect-src self; streaming save writes moov at end (fastStart false), cancel aborts writable; without picker MP4 built in memory then downloaded; untagged 1280x720 clips differ ~12/255 green from CLI | next-phase-amend | P5 README documents these | open |
+| L20 | 2026-12-12 | P4 | P5 | A file chosen before the lazily loaded studio chunks finish is silently ignored | next-phase-amend | P5 queues the first selected/dropped file until the studio module is ready (D6 robustness), with an e2e | open |
+| L21 | 2026-12-12 | P4 | P5 | mypy incremental cache reported stale errors for tests/test_ui_launcher.py; --no-incremental is clean | note | Goes away when P5 deletes the file; CI uses a fresh cache | open |
+| L22 | 2026-12-12 | P4 | all | Shared mediabunny chunk is 465 kB (35 kB under Vite warning); live preview main-thread with 80 ms debounce; long-GOP sources unmeasured | note | Accepted; revisit only if users report slow scrubbing | open |
+| L23 | 2026-12-12 | P5 | P5 | Chrome on the ubuntu CI runner has no AAC AudioEncoder; the studio correctly falls back to Opus (C10), but audio.spec.ts asserts AAC, so 3 specs fail in CI (run 49076801649). H.264 encode works there; 58/61 specs pass | plan-defect | Blocked: user decides how D5 AAC assertions are verified in CI | open |
+| L24 | 2026-12-12 | P5 | P5 | actions/upload-artifact rejects ':' in filenames such as web/test-results/fixtures/matrix-tall.mp4-original-on-9:16.mp4, so the failure-artifact upload fails | phase-amend | Exclude web/test-results/fixtures from the artifact path when P5 resumes | open |
 
 Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `scope-change`, `plan-defect`. Statuses: `open`, `applied`, `superseded`, `wontfix`.
 `Affects` is `all`, one phase, or a list/range such as `P3–P5`. A `ready`, `in_progress`, or `done` phase must list every affecting row in `Prior discoveries applied`.
@@ -162,12 +171,13 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 | P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 633ef74 | [report](phases/01-browser-render-spike/plan.md) |
 | P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 1b30ea4 | [report](phases/02-full-super-8-look-in-shaders/plan.md) |
 | P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 46aad1d | [report](phases/03-browser-audio-treatment/plan.md) |
+| P4 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6, A7 | dd6295e | [report](phases/04-private-browser-studio-ui/plan.md) |
 
 ## 12. Resume brief
 
-- Current phase: P4
-- Last verdict: P3 addressed
-- Next action: P4 implementation by worker
+- Current phase: P5
+- Last verdict: P5 unblocked by C12
+- Next action: P5 worker applies C12 and L24, gets CI green, runs S5 and the closeout
 - Open decisions: none
 - PR: https://github.com/jorgepvenegas/super8-cli/pull/8
 - Last updated: 2026-12-12

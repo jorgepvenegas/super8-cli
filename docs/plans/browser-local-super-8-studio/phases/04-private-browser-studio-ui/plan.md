@@ -3,11 +3,11 @@
 - Plan ID: `browser-local-super-8-studio`
 - Phase: P4
 - Plan version: 1
-- Validated against master version: 27
-- Status: in_progress
+- Validated against master version: 32
+- Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: pending
+- Commit: dd6295e
 - Implementation mode: subagent
 - Implemented by: p4-worker
 - Implemented at: 2026-12-12
@@ -169,6 +169,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L13 | Unmodelled FFmpeg details | Not applicable; parity still guarded (A7) |
 | L14 | Flicker and weave coefficients retyped | S1 exports them; A1 |
 | L15 | Audio API, `audioNote`, static progress during audio prep | S2 adds progress phases; S3 shows the audio phase and `audioNote` (A3) |
+| L22 | Mediabunny chunk 465 kB; main-thread preview; long-GOP unmeasured (recorded at P4 close) | Not applicable to this phase; accepted note |
 
 ## 9. Code standards check
 

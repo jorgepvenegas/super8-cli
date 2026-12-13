@@ -156,6 +156,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L11 | Audio must use `previewWindow` and be added before `output.start()` | S3 trims to `previewWindow` and adds the track before `start()`; A3 checks the preview duration |
 | L13 | Unmodelled FFmpeg video details | Not applicable to audio; no change |
 | L16 | TS mono downmix at 1/sqrt(n) | Found and applied during this phase; A4 passes at 0.09 dB |
+| L22 | Mediabunny chunk 465 kB; main-thread preview; long-GOP unmeasured (recorded at P4 close) | Not applicable to this phase; accepted note |
 
 ## 9. Code standards check
 

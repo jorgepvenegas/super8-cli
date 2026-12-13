@@ -1,4 +1,4 @@
-import { initClip } from './clip';
+import { initClip, loadFile } from './clip';
 import { initControls } from './controls';
 import { $ } from './dom';
 import { initExportPanel } from './export-panel';
@@ -7,8 +7,11 @@ import { state } from './state';
 import { initStill } from './still';
 import { initStocks } from './stocks';
 
-/** `missing` names the browser features the export needs but this browser lacks. */
-export function mountStudio(missing: string[]): void {
+/**
+ * `missing` names the browser features the export needs but this browser lacks; `early` is a file
+ * the user chose before the studio finished loading.
+ */
+export function mountStudio(missing: string[], early?: File): void {
   state.missing = missing;
   initClip();
   initStocks();
@@ -22,4 +25,5 @@ export function mountStudio(missing: string[]): void {
       'You can still browse stocks and preview frames where the browser allows it.';
     $('unsupported').hidden = false;
   }
+  if (early) void loadFile(early);
 }

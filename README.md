@@ -20,13 +20,7 @@ uv run super8 --version
 
 You can invoke the CLI either via `uv run super8` or `uv run python -m super8`.
 
-To include the optional local web studio (`super8-ui`), install the `ui` extra:
-
-```bash
-uv sync --extra ui
-```
-
-(Or `pip install 'super8[ui]'` when installing from a package environment.)
+The browser studio is a separate static app in `web/`; see [Browser Studio](#browser-studio).
 
 ## Film Stock Presets
 
@@ -169,45 +163,64 @@ Matches `uv run super8 --help`:
 | `--list-presets` | — | List available film stock presets and exit. |
 | `--version` | — | Print the `super8` version and exit. |
 
-## Local Web UI (`super8-ui`)
+## Browser Studio
 
-Launch an interactive local browser studio powered by the same FFmpeg filtergraph engine—bound strictly to `127.0.0.1` by default with no external services or frontend build step:
+A static web app in `web/` runs the Super 8 look entirely in your browser. Pick a clip from your device, choose a film stock, tune the options with a live before/after preview, and export a Super 8 MP4. It is the same 17 stocks and the same options as the CLI, and it matches the CLI's output by eye (not bit for bit).
+
+- **Your video never leaves your device.** Decoding, grading and encoding use the browser's WebCodecs and WebGL2. There is no server, upload, or third-party request, and the page's Content-Security-Policy restricts `connect-src` to `'self'`. An automated test asserts that no request leaves the page origin.
+- **Input:** MP4, MOV, MKV and WebM clips (AVI is not accepted).
+- **Controls:** film stock cards with a decade filter, `resolution`, `fps`, `grain`, `wear`, `splice flash`, `aspect`, `border`, `audio`, and a preview start and length. `crf` stays CLI-only, since the browser encodes at a fixed high quality.
+
+### Supported browsers
+
+The studio needs WebCodecs (`VideoDecoder`, and `VideoEncoder` with H.264) and WebGL2 on `OffscreenCanvas`. A browser without them shows a message naming what is missing and disables export.
+
+- **Chrome and Edge** (recent): tested in automated end-to-end runs on Chrome.
+- **Safari** (recent): supported on the strength of WebKit engine checks only (WebKit reports H.264 video and AAC/Opus audio encoding); real Safari has not been run.
+- **Firefox and others:** best effort; they get the unsupported-browser message if a required API is missing.
+
+### Saving and audio
+
+- Where the browser has `showSaveFilePicker` (Chromium desktop), you pick the file first and the MP4 is written while it is encoded, so memory does not grow with clip length. The `moov` box is at the end of the file, so it plays everywhere but is not optimised for progressive web streaming. Cancelling discards the partial file.
+- Without it (Safari, Firefox), the MP4 is built in memory and offered as a download link.
+- Audio follows the CLI modes (`vintage`, `keep`, `silent`). It is encoded as AAC; if the browser cannot encode AAC it falls back to Opus in MP4, and if it can encode neither the export is video-only and the studio says why.
+
+### Known differences from the CLI
+
+- Grain and wear use a seeded deterministic noise, not FFmpeg's random generator, so their patterns differ while their character matches.
+- Untagged 1280x720 clips are decoded as BT.709 by Chrome but as BT.601 by FFmpeg, giving a colour difference of about 12/255 in green on Kodachrome. Tagged clips and 640x480 clips match.
+
+### Run it locally
 
 ```bash
-uv sync --extra ui
-uv run super8-ui
+cd web
+npm ci
+npm run dev
 ```
 
-With the studio running at `http://127.0.0.1:8000`, you can:
+### Deploy to GitHub Pages
 
-- Drag and drop a local video clip and inspect its probed resolution, frame rate, duration, and audio metadata
-- Browse 17 film stock presets spanning the 1920s–2010s with decade filter pills and color swatches, then tune `resolution`, `fps`, `grain`, `wear`, `splice-flash`, `aspect`, `border`, `audio`, and `crf`
-- Scrub any timestamp and compare the styled Super 8 frame against the aspect-matched original using a before/after split slider
-- Render and play a short preview MP4 clip in the browser
-- Copy the equivalent `super8` CLI command or raw `--dry-run` FFmpeg command
-- Render and download the full Super 8 MP4 output
-
-If you run `super8-ui` without installing the `[ui]` extra (`fastapi`, `uvicorn`, `python-multipart`), it exits with an actionable install hint while keeping the core `super8` CLI strictly zero-dependency.
-
-### Launcher Options
-
-Matches `uv run super8-ui --help`:
-
-| Option | Default | Description |
-|---|---|---|
-| `--host HOST` | `127.0.0.1` | Host interface to bind the local server to. Non-loopback hosts emit a warning because Super 8 Studio is unauthenticated and intended for local-only use. |
-| `--port PORT` | `8000` | TCP port to listen on (`1`–`65535`). |
-| `--no-open` | off | Do not automatically open the studio URL in your default web browser. |
-| `--version` | — | Print the `super8-ui` version and exit. |
+`.github/workflows/web.yml` defines the checks and, on a push to `main`, a job that builds `web/dist` and deploys it to GitHub Pages. Its automatic triggers are currently paused, so it only runs when started by hand (`workflow_dispatch`). To re-enable CI on pull requests and the deploy on `main`, uncomment the `pull_request` and `push` triggers at the top of the file. For the deploy, also enable Pages once in the repository: Settings, Pages, Source: GitHub Actions. The build uses relative asset paths, so it works from a project subpath.
 
 ## Development
 
-Install the dev dependencies together with the optional `ui` extra so the full test suite (CLI, web API, web UI, and launcher) can run:
+Python (CLI and presets export; needs `ffmpeg` on `PATH`):
 
 ```bash
-uv sync --extra ui
+uv sync
 uv run ruff format --check .
 uv run ruff check .
-uv run mypy src tests
+uv run mypy src tests scripts
 uv run pytest
 ```
+
+Browser studio (from `web/`):
+
+```bash
+npm ci
+npm run check          # format, strict tsc, Vitest, build
+npx playwright test    # end-to-end; needs Google Chrome (H.264 encoding)
+npm run parity         # compares every stock with CLI reference frames
+```
+
+The stock data in `web/src/presets.json` is generated from `super8.models` by `scripts/export_web_presets.py`; `tests/test_web_presets.py` fails when it is stale.

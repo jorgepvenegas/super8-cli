@@ -169,6 +169,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 |---|---|---|
 | None | `discoveries` returns no ledger rows for P1; this is the first phase | none |
 | L13 | Unmodelled FFmpeg details (recorded after P1 closed) | Not applicable: P1 had only the grade stage; accepted under C3 in P2 |
+| L22 | Mediabunny chunk 465 kB; main-thread preview; long-GOP unmeasured (recorded at P4 close) | Not applicable to this phase; accepted note |
 
 ## 9. Code standards check
 

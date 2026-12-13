@@ -214,6 +214,7 @@ If a step reveals work outside this phase, report it and continue unless it bloc
 | L5 | Grade math duplicated in GLSL and the TS mirror | S3 removes `applyGrade` unless it is checked against real shader output; A5 |
 | L8 | P1 colorbalance lightness defect | Found and fixed during this phase; parity guard covers it |
 | L13 | Unmodelled FFmpeg details (4:2:0, bicubic, rounding) | Found during this phase; accepted under C3 with max diff 4.25/255 |
+| L22 | Mediabunny chunk 465 kB; main-thread preview; long-GOP unmeasured (recorded at P4 close) | Not applicable to this phase; accepted note |
 
 ## 9. Code standards check
 

@@ -30,7 +30,7 @@ function populateOutputSize(): void {
   $('output-dimensions').textContent = `Out ${width}×${height}`;
 }
 
-async function loadFile(file: File): Promise<void> {
+export async function loadFile(file: File): Promise<void> {
   if (state.busy) {
     showError('Wait for the render to finish, or cancel it, before replacing the clip.');
     return;
