@@ -170,11 +170,11 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 
 | Phase | Date | Verdict | Criteria met | Commit | Report |
 |---|---|---|---|---|---|
-| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 633ef74 | [report](phases/01-browser-render-spike/plan.md) |
-| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 1b30ea4 | [report](phases/02-full-super-8-look-in-shaders/plan.md) |
-| P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 46aad1d | [report](phases/03-browser-audio-treatment/plan.md) |
-| P4 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6, A7 | dd6295e | [report](phases/04-private-browser-studio-ui/plan.md) |
-| P5 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | a25adbd | [report](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
+| P1 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 4dbd3c1 | [report](phases/01-browser-render-spike/plan.md) |
+| P2 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 63942b9 | [report](phases/02-full-super-8-look-in-shaders/plan.md) |
+| P3 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6 | 59bf3f4 | [report](phases/03-browser-audio-treatment/plan.md) |
+| P4 | 2026-12-12 | addressed | A1, A2, A3, A4, A5, A6, A7 | 1ebf2ad | [report](phases/04-private-browser-studio-ui/plan.md) |
+| P5 | 2026-12-13 | addressed | A1, A2, A3, A4, A5 | fbf14c0 | [report](phases/05-retire-server-studio-and-deploy-static-app/plan.md) |
 
 ## 12. Resume brief
 

@@ -7,7 +7,7 @@
 - Status: done
 - Approved by: Jorge Venegas (yolo)
 - Approved at: 2026-12-12
-- Commit: a25adbd
+- Commit: fbf14c0
 - Implementation mode: subagent
 - Implemented by: p5-worker
 - Implemented at: 2026-12-13
