@@ -9,7 +9,7 @@
 - Mode: yolo
 - Mode authorized by: Jorge Venegas, 2026-12-12
 - Owner: coordinator (Claude Code)
-- Plan directory: `docs/plans/browser-local-super-8-studio`
+- Plan directory: `docs/plans/archive/browser-local-super-8-studio`
 - Branch: `plan/browser-local-super-8-studio`
 - History: per-phase
 
