@@ -131,5 +131,5 @@ Types: `note`, `phase-amend`, `next-phase-amend`, `master-amend`, `new-phase`, `
 - Last verdict: none
 - Next action: user reviews and approves the P1 plan
 - Open decisions: none
-- PR: declined (2026-12-13)
+- PR: https://github.com/jorgepvenegas/super8-cli/pull/9 (draft; review PR declined 2026-12-13)
 - Last updated: 2026-12-13
