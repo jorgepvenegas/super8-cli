@@ -1,6 +1,6 @@
 name: web
 
-# Paused per C13; uncomment to re-enable CI and the main-branch Pages deploy.
+# Paused per C13; uncomment to re-enable CI. Deploys come from Cloudflare Pages Git integration.
 on:
   # pull_request:
   # push:
@@ -49,35 +49,3 @@ jobs:
             !web/test-results/fixtures
             web/parity-out
           if-no-files-found: ignore
-
-  deploy:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
