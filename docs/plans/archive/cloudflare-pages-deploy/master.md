@@ -9,7 +9,7 @@
 - Mode: standard
 - Mode authorized by: none
 - Owner: coordinator (Claude Code)
-- Plan directory: `docs/plans/cloudflare-pages-deploy`
+- Plan directory: `docs/plans/archive/cloudflare-pages-deploy`
 - Branch: `plan/cloudflare-pages-deploy`
 - History: per-phase
 
