@@ -48,8 +48,11 @@ export async function loadFile(file: File): Promise<void> {
     $('upload-section').hidden = true;
     $('studio-workspace').hidden = false;
     emit('clip');
+    // The upload section that held focus is now hidden; land on the active preview tab.
+    $('tab-still').focus();
   } catch (error) {
     showError(`Could not load ${file.name}: ${errorText(error)}`);
+    $('choose-file-btn').focus();
   } finally {
     status.hidden = true;
     $<HTMLInputElement>('file-input').value = '';
@@ -64,6 +67,7 @@ function clearClip(): void {
   $('upload-section').hidden = false;
   clearError();
   emit('clip');
+  $('choose-file-btn').focus();
 }
 
 function wireDropTarget(target: HTMLElement): void {
@@ -100,12 +104,6 @@ export function initClip(): void {
   $('replace-clip-btn').addEventListener('click', () => fileInput.click());
   $('clear-clip-btn').addEventListener('click', clearClip);
   dropzone.addEventListener('click', () => fileInput.click());
-  dropzone.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      fileInput.click();
-    }
-  });
   fileInput.addEventListener('change', () => {
     const selected = fileInput.files?.[0];
     if (selected) void loadFile(selected);

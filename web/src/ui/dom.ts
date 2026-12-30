@@ -19,12 +19,39 @@ export function formatTime(seconds: number): string {
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
+let errorOrigin: HTMLElement | null = null;
+
+function canFocus(element: HTMLElement): boolean {
+  return (
+    element.isConnected &&
+    element.closest('[hidden]') === null &&
+    !(element as HTMLButtonElement).disabled
+  );
+}
+
 export function showError(message: string): void {
+  const banner = $('error-banner');
+  if (banner.hidden) {
+    const active = document.activeElement;
+    errorOrigin = active instanceof HTMLElement && !banner.contains(active) ? active : null;
+  }
   $('error-message').textContent = message;
-  $('error-banner').hidden = false;
+  banner.hidden = false;
 }
 
 export function clearError(): void {
+  const banner = $('error-banner');
+  const focusWasInBanner = banner.contains(document.activeElement);
   $('error-message').textContent = '';
-  $('error-banner').hidden = true;
+  banner.hidden = true;
+  if (focusWasInBanner) {
+    const fallback = $('upload-section').hidden
+      ? $<HTMLButtonElement>('render-full-btn').disabled
+        ? $('tab-still')
+        : $('render-full-btn')
+      : $('choose-file-btn');
+    const target = errorOrigin && canFocus(errorOrigin) ? errorOrigin : fallback;
+    target.focus();
+  }
+  errorOrigin = null;
 }

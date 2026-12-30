@@ -328,6 +328,8 @@ body {
   background: var(--bg-surface);
   color: var(--accent-bright);
   box-shadow: inset 0 0 0 1px rgba(232, 164, 58, 0.32);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .loading-pill {
@@ -521,6 +523,7 @@ label {
 
 input[type='range'] {
   width: 100%;
+  min-height: 24px;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -616,9 +619,26 @@ a:focus-visible {
 
 .stock-card-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+}
+
+.stock-card-check {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--accent-bright);
+  font-weight: 700;
+  opacity: 0;
+}
+
+.stock-card.is-selected .stock-card-check {
+  opacity: 1;
+}
+
+.stock-card:focus-visible {
+  outline-offset: -2px;
 }
 
 .stock-card-header {
@@ -662,6 +682,7 @@ a:focus-visible {
 
 .pill-btn {
   appearance: none;
+  min-height: 24px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-muted);
@@ -676,6 +697,8 @@ a:focus-visible {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .toggle-group {
@@ -924,4 +947,23 @@ a:focus-visible {
 #download-preview {
   align-self: flex-start;
   text-decoration: none;
+}
+
+#preview-clip-meta:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
 }

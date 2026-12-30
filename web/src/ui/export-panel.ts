@@ -8,10 +8,13 @@ type StatusKind = 'idle' | 'running' | 'completed' | 'failed';
 let controller: AbortController | null = null;
 let objectUrl: string | null = null;
 
-function setStatus(kind: StatusKind, badge: string, text: string): void {
+function setStatus(kind: StatusKind, badge: string, text: string, percent = ''): void {
   $('render-status-badge').className = `status-badge status-${kind}`;
   $('render-status-badge').textContent = badge;
-  $('render-status-text').textContent = text;
+  const status = $('render-status-text');
+  // Only touch the live region when the message itself changes; the percent is aria-hidden.
+  if (status.textContent !== text) status.textContent = text;
+  $('render-percent').textContent = percent;
 }
 
 const outputName = () => `${state.clip?.file.name.replace(/\.[^.]+$/, '') || 'video'}_super8.mp4`;
@@ -22,6 +25,7 @@ function reset(message = 'Ready to export the full Super 8 MP4.'): void {
   $('download-mp4-btn').hidden = true;
   $('download-mp4-btn').removeAttribute('href');
   $('export-progress').hidden = true;
+  $('export-progress').removeAttribute('aria-valuetext');
   $('audio-note').textContent = '';
   $('export-filename').textContent = state.clip ? `Output: ${outputName()}` : 'Output: —';
   setStatus('idle', 'Idle', message);
@@ -48,27 +52,38 @@ async function start(): Promise<void> {
     else setStatus('idle', 'Idle', 'Export cancelled: no file was chosen.');
     return;
   }
+  const renderButton = $<HTMLButtonElement>('render-full-btn');
+  const cancelButton = $<HTMLButtonElement>('cancel-export-btn');
+  const moveFocusToCancel = document.activeElement === renderButton || focusNeedsHomeOnBody();
   controller = abort;
   state.busy = true;
   emit('busy');
+  if (moveFocusToCancel) cancelButton.focus();
   progress.value = 0;
   progress.hidden = false;
+  progress.setAttribute('aria-valuetext', '0%');
   setStatus('running', 'Running', 'Starting the export…');
   try {
     const { blob, audioNote } = await renderVideo(
       clip.file,
       state.options,
       ({ phase, fraction }) => {
-        if (phase === 'audio') setStatus('running', 'Running', 'Preparing the audio…');
-        else if (phase === 'video') {
+        if (phase === 'audio') {
+          setStatus('running', 'Running', 'Preparing the audio…');
+        } else if (phase === 'video') {
+          const percent = Math.round(fraction * 100);
           progress.value = fraction;
-          setStatus('running', 'Running', `Rendering ${Math.round(fraction * 100)}%`);
-        } else setStatus('running', 'Running', 'Finishing the MP4…');
+          progress.setAttribute('aria-valuetext', `${percent}%`);
+          setStatus('running', 'Running', 'Rendering', ` ${percent}%`);
+        } else {
+          setStatus('running', 'Running', 'Finishing the MP4…');
+        }
       },
       abort.signal,
       sink,
     );
     progress.value = 1;
+    progress.setAttribute('aria-valuetext', '100%');
     $('audio-note').textContent = audioNote ?? '';
     if (blob) {
       objectUrl = URL.createObjectURL(blob);
@@ -89,10 +104,21 @@ async function start(): Promise<void> {
       showError(`Could not export: ${errorText(error)}`);
     }
   } finally {
+    const returnFocus = cancelButton.contains(document.activeElement) || focusNeedsHomeOnBody();
     controller = null;
     state.busy = false;
     emit('busy');
+    if (returnFocus) {
+      const download = $<HTMLAnchorElement>('download-mp4-btn');
+      if (download.hidden) renderButton.focus();
+      else download.focus();
+    }
   }
+}
+
+/** True when focus fell back to the document because a focused button became disabled. */
+function focusNeedsHomeOnBody(): boolean {
+  return document.activeElement === document.body || document.activeElement === null;
 }
 
 export function initExportPanel(): void {
