@@ -317,11 +317,23 @@
         <aside class="controls-column" aria-label="Film stock and render controls">
           <section class="panel">
             <div class="panel-header">
-              <h2>Film Stock</h2>
+              <div>
+                <h2>Film Stock</h2>
+                <p id="selected-stock-label" class="panel-subtitle"></p>
+              </div>
               <button id="reset-defaults-btn" type="button" class="btn btn-ghost btn-xs">
                 Reset Defaults
               </button>
             </div>
+            <input
+              id="stock-search"
+              type="search"
+              class="stock-search"
+              placeholder="Search stocks…"
+              aria-label="Search film stocks"
+              autocomplete="off"
+              spellcheck="false"
+            />
             <div
               id="decade-filter"
               class="decade-filter"
@@ -334,6 +346,9 @@
               role="radiogroup"
               aria-label="Film stock preset"
             ></div>
+            <p id="stock-empty" class="helper-text stock-empty" hidden>
+              No film stocks match your search.
+            </p>
           </section>
 
           <section class="panel">
@@ -460,6 +475,25 @@
           </section>
         </aside>
       </main>
+    </div>
+
+    <button
+      id="mini-preview"
+      type="button"
+      class="mini-preview"
+      hidden
+      aria-label="Back to preview"
+    >
+      <canvas id="mini-frame" class="mini-frame" aria-hidden="true"></canvas>
+      <span class="mini-copy">
+        <span class="mini-kicker">Preview</span>
+        <span id="mini-stock" class="mini-stock"></span>
+      </span>
+      <span class="mini-open" aria-hidden="true">View</span>
+    </button>
+
+    <div id="drop-overlay" class="drop-overlay" aria-hidden="true" hidden>
+      <div class="drop-overlay-card">Drop video to replace the current clip</div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

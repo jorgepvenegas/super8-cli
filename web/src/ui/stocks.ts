@@ -4,6 +4,7 @@ import { emit, on, state } from './state';
 
 const SWATCH_COLOR = /^#[0-9a-fA-F]{6}$/;
 let activeDecade = 'all';
+let query = '';
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -30,6 +31,22 @@ function syncSelection(): void {
     card.setAttribute('aria-checked', String(selected));
   }
   syncCardTabStops();
+  const preset = stocks.find((item) => item.stock === state.options.stock);
+  $('selected-stock-label').textContent = preset ? `${preset.name} · ${preset.decade}` : '';
+}
+
+function syncCardVisibility(): void {
+  const cards = [...$('stock-cards').querySelectorAll<HTMLElement>('.stock-card')];
+  const needle = query.trim().toLowerCase();
+  let visible = 0;
+  for (const card of cards) {
+    const matchesSearch = needle === '' || (card.dataset.search ?? '').includes(needle);
+    const matchesDecade = activeDecade === 'all' || card.dataset.decade === activeDecade;
+    card.hidden = !(matchesSearch && matchesDecade);
+    if (!card.hidden) visible += 1;
+  }
+  $('stock-empty').hidden = visible > 0;
+  syncCardTabStops();
 }
 
 function syncDecadeFilter(): void {
@@ -41,10 +58,7 @@ function syncDecadeFilter(): void {
     pill.setAttribute('aria-checked', String(active));
     pill.tabIndex = active ? 0 : -1;
   }
-  for (const card of $('stock-cards').querySelectorAll<HTMLElement>('.stock-card')) {
-    card.hidden = activeDecade !== 'all' && card.dataset.decade !== activeDecade;
-  }
-  syncCardTabStops();
+  syncCardVisibility();
 }
 
 /** Arrow/Home/End navigation shared by the two radio groups. */
@@ -81,6 +95,8 @@ function selectStock(stock: string): void {
 /** Shows every stock again, as Reset Defaults does so the default stock cannot stay hidden. */
 export function showAllDecades(): void {
   activeDecade = 'all';
+  query = '';
+  $<HTMLInputElement>('stock-search').value = '';
   syncDecadeFilter();
 }
 
@@ -91,6 +107,15 @@ export function initStocks(): void {
     card.setAttribute('role', 'radio');
     card.dataset.stock = preset.stock;
     card.dataset.decade = preset.decade;
+    card.dataset.search = [
+      preset.stock,
+      preset.name,
+      preset.description,
+      preset.decade,
+      preset.monochrome ? 'b&w black and white monochrome' : 'color',
+    ]
+      .join(' ')
+      .toLowerCase();
 
     const swatch = element('span', 'stock-swatch');
     swatch.setAttribute('aria-hidden', 'true');
@@ -146,6 +171,26 @@ export function initStocks(): void {
       syncDecadeFilter();
     });
   });
+
+  const search = $<HTMLInputElement>('stock-search');
+  search.addEventListener('input', () => {
+    query = search.value;
+    // A fresh search spans every decade so a previous filter cannot hide matches.
+    if (query.trim() !== '' && activeDecade !== 'all') {
+      activeDecade = 'all';
+      syncDecadeFilter();
+    } else {
+      syncCardVisibility();
+    }
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || search.value === '') return;
+    event.preventDefault();
+    search.value = '';
+    query = '';
+    syncCardVisibility();
+  });
+
   on('options', syncSelection);
   syncSelection();
   syncDecadeFilter();

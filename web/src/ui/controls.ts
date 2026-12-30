@@ -1,5 +1,5 @@
-import { defaultStock, engine } from '../engine/presets';
-import { defaultRenderOptions } from '../engine/render';
+import { defaultStock, engine, stocks } from '../engine/presets';
+import { defaultRenderOptions, type RenderOptions } from '../engine/render';
 import { $, clamp } from './dom';
 import { emit, on, state } from './state';
 import { showAllDecades } from './stocks';
@@ -18,6 +18,58 @@ const LABELS: Record<string, string> = {
 };
 
 const FPS_LIMITS = { min: 1, max: 120 };
+const STORAGE_KEY = 'super8-studio-options-v1';
+
+const includesMode = (modes: readonly string[], value: unknown): value is string =>
+  typeof value === 'string' && modes.includes(value);
+
+/** Applies the last saved settings, ignoring anything missing or out of range. */
+function restoreOptions(): void {
+  let saved: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (!parsed || typeof parsed !== 'object') return;
+    saved = parsed as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  const { options } = state;
+  if (typeof saved.stock === 'string' && stocks.some((item) => item.stock === saved.stock))
+    options.stock = saved.stock;
+  if (
+    typeof saved.resolution === 'string' &&
+    Object.prototype.hasOwnProperty.call(engine.resolutions, saved.resolution)
+  )
+    options.resolution = saved.resolution;
+  if (includesMode(engine.aspect_modes, saved.aspect))
+    options.aspect = saved.aspect as RenderOptions['aspect'];
+  if (typeof saved.fps === 'number' && Number.isFinite(saved.fps))
+    options.fps = clamp(Math.round(saved.fps), FPS_LIMITS.min, FPS_LIMITS.max);
+  for (const [key, [min, max]] of [
+    ['grain', engine.ranges.grain],
+    ['wear', engine.ranges.wear],
+  ] as const) {
+    const value = saved[key];
+    if (typeof value === 'number' && Number.isFinite(value)) options[key] = clamp(value, min, max);
+  }
+  if (typeof saved.border === 'boolean') options.border = saved.border;
+  if (includesMode(engine.splice_flash_modes, saved.spliceFlash))
+    options.spliceFlash = saved.spliceFlash as RenderOptions['spliceFlash'];
+  if (includesMode(engine.audio_modes, saved.audio))
+    options.audio = saved.audio as RenderOptions['audio'];
+}
+
+function persistOptions(): void {
+  const { stock, resolution, aspect, fps, grain, border, wear, spliceFlash, audio } = state.options;
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ stock, resolution, aspect, fps, grain, border, wear, spliceFlash, audio }),
+    );
+  } catch {
+    // Storage may be blocked; the studio still works for this session.
+  }
+}
 
 const fillSelect = (id: string, options: [string, string][]) =>
   $<HTMLSelectElement>(id).replaceChildren(
@@ -48,6 +100,7 @@ function syncControls(): void {
 }
 
 export function initControls(): void {
+  restoreOptions();
   fillSelect(
     'resolution-select',
     Object.entries(engine.resolutions).map(([name, [w, h]]) => [name, `${name} (${w}×${h})`]),
@@ -112,9 +165,13 @@ export function initControls(): void {
     emit('options');
   });
 
-  on('options', syncControls);
+  on('options', () => {
+    persistOptions();
+    syncControls();
+  });
   on('clip', () => {
     $('audio-hint').hidden = state.clip === null || state.clip.info.hasAudio;
   });
-  syncControls();
+  // Restored settings must reach the stock cards and every other options listener.
+  emit('options');
 }

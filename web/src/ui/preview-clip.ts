@@ -1,22 +1,62 @@
-import { renderVideo } from '../engine/render';
+import { renderVideo, type RenderOptions } from '../engine/render';
 import { $, clamp, clearError, errorText, isAbort, showError } from './dom';
 import { canRender, emit, on, state } from './state';
 
 const DURATION = { min: 0.5, max: 15, initial: 4 };
 
 let objectUrl: string | null = null;
+/** Look settings of the rendered preview; null when nothing has been rendered. */
+let renderedKey: string | null = null;
 
-function reset(): void {
+function lookKey(options: RenderOptions): string {
+  const { stock, resolution, aspect, fps, grain, border, wear, spliceFlash, audio } = options;
+  return JSON.stringify({
+    stock,
+    resolution,
+    aspect,
+    fps,
+    grain,
+    border,
+    wear,
+    spliceFlash,
+    audio,
+  });
+}
+
+/** Largest start that leaves at least one 0.1 s step inside the clip. */
+function maxPreviewStart(): number {
+  const duration = state.clip?.info.duration ?? 0;
+  return Math.max(0, Number((duration - 0.1).toFixed(1)));
+}
+
+function reset(message = ''): void {
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = null;
+  renderedKey = null;
   const video = $<HTMLVideoElement>('preview-video');
   video.pause();
   video.removeAttribute('src');
   video.hidden = true;
   $('preview-clip-empty').hidden = false;
-  $('preview-clip-meta').textContent = '';
+  $('preview-clip-meta').textContent = message;
   $('preview-clip-percent').textContent = '';
   $('download-preview').hidden = true;
+}
+
+function updateDurationReadout(): void {
+  const duration = $<HTMLInputElement>('preview-duration');
+  const seconds = Number(duration.value).toFixed(1);
+  $('preview-duration-readout').textContent = `${seconds}s`;
+  duration.setAttribute('aria-valuetext', `${seconds} seconds`);
+}
+
+function syncDurationBounds(): void {
+  const duration = $<HTMLInputElement>('preview-duration');
+  const clipDuration = state.clip?.info.duration ?? DURATION.max;
+  const max = Math.max(DURATION.min, Math.min(DURATION.max, clipDuration));
+  duration.max = String(max);
+  if (Number(duration.value) > max) duration.value = String(max);
+  updateDurationReadout();
 }
 
 function sync(): void {
@@ -26,12 +66,16 @@ function sync(): void {
 async function render(): Promise<void> {
   const clip = state.clip;
   if (!clip || !canRender()) return;
-  const start = clamp(
-    Number($<HTMLInputElement>('preview-start').value) || 0,
-    0,
-    clip.info.duration,
-  );
+  const startInput = $<HTMLInputElement>('preview-start');
+  const start = clamp(Number(startInput.value) || 0, 0, maxPreviewStart());
+  startInput.value = start.toFixed(1);
   const seconds = Number($<HTMLInputElement>('preview-duration').value);
+  const options: RenderOptions = {
+    ...state.options,
+    previewStart: start,
+    previewSeconds: seconds,
+  };
+  const key = lookKey(options);
   const meta = $('preview-clip-meta');
   const percent = $('preview-clip-percent');
   const button = $<HTMLButtonElement>('render-preview-btn');
@@ -51,21 +95,22 @@ async function render(): Promise<void> {
   percent.textContent = '';
   setText('Rendering the preview clip…');
   try {
-    const { blob, audioNote } = await renderVideo(
-      clip.file,
-      { ...state.options, previewStart: start, previewSeconds: seconds },
-      ({ phase, fraction }) => {
-        if (phase === 'video') {
-          setText('Rendering the preview clip…');
-          percent.textContent = ` ${Math.round(fraction * 100)}%`;
-        } else {
-          percent.textContent = '';
-          setText(phase === 'audio' ? 'Preparing audio…' : 'Finishing the preview clip…');
-        }
-      },
-    );
+    const { blob, audioNote } = await renderVideo(clip.file, options, ({ phase, fraction }) => {
+      if (phase === 'video') {
+        setText('Rendering the preview clip…');
+        percent.textContent = ` ${Math.round(fraction * 100)}%`;
+      } else {
+        percent.textContent = '';
+        setText(phase === 'audio' ? 'Preparing audio…' : 'Finishing the preview clip…');
+      }
+    });
+    if (key !== lookKey(state.options)) {
+      reset('Settings changed while rendering. Render a new preview to match the current look.');
+      return;
+    }
     reset();
     objectUrl = URL.createObjectURL(blob!);
+    renderedKey = key;
     const video = $<HTMLVideoElement>('preview-video');
     video.src = objectUrl;
     video.hidden = false;
@@ -89,25 +134,30 @@ async function render(): Promise<void> {
 export function initPreviewClip(): void {
   const duration = $<HTMLInputElement>('preview-duration');
   duration.min = String(DURATION.min);
-  duration.max = String(DURATION.max);
   duration.value = String(DURATION.initial);
-  const readout = () => {
-    const seconds = Number(duration.value).toFixed(1);
-    $('preview-duration-readout').textContent = `${seconds}s`;
-    duration.setAttribute('aria-valuetext', `${seconds} seconds`);
-  };
-  duration.addEventListener('input', readout);
-  readout();
+  duration.addEventListener('input', updateDurationReadout);
+  syncDurationBounds();
+
+  const startInput = $<HTMLInputElement>('preview-start');
+  startInput.addEventListener('change', () => {
+    const value = clamp(Number(startInput.value) || 0, 0, maxPreviewStart());
+    startInput.value = value.toFixed(1);
+  });
   $('sync-preview-start-btn').addEventListener('click', () => {
-    $<HTMLInputElement>('preview-start').value = state.timestamp.toFixed(1);
+    startInput.value = clamp(state.timestamp, 0, maxPreviewStart()).toFixed(1);
   });
   $('render-preview-btn').addEventListener('click', () => void render());
 
   on('clip', () => {
     reset();
-    $<HTMLInputElement>('preview-start').value = '0';
-    $<HTMLInputElement>('preview-start').max = (state.clip?.info.duration ?? 0).toFixed(1);
+    startInput.value = '0';
+    startInput.max = maxPreviewStart().toFixed(1);
+    syncDurationBounds();
     sync();
+  });
+  on('options', () => {
+    if (state.busy || renderedKey === null || renderedKey === lookKey(state.options)) return;
+    reset('Settings changed. Render a new preview to match the current look.');
   });
   on('busy', sync);
 }

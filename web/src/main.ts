@@ -3,24 +3,27 @@ import './styles.css';
 /** Keeps the first file chosen or dropped before the studio is ready, so it is not lost. */
 function captureEarlyFile(): { file: () => File | undefined; stop: () => void } {
   const input = document.getElementById('file-input') as HTMLInputElement;
-  const dropzone = document.getElementById('upload-dropzone') as HTMLElement;
   let early: File | undefined;
   const onChange = () => (early ??= input.files?.[0]);
-  const onDragOver = (event: DragEvent) => event.preventDefault();
+  const onDragOver = (event: DragEvent) => {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+  };
   const onDrop = (event: DragEvent) => {
     // Without this the browser would navigate to the dropped file.
+    const dropped = event.dataTransfer?.files[0];
+    if (!dropped) return;
     event.preventDefault();
-    early ??= event.dataTransfer?.files[0];
+    early ??= dropped;
   };
   input.addEventListener('change', onChange);
-  dropzone.addEventListener('dragover', onDragOver);
-  dropzone.addEventListener('drop', onDrop);
+  document.addEventListener('dragover', onDragOver);
+  document.addEventListener('drop', onDrop);
   return {
     file: () => early,
     stop: () => {
       input.removeEventListener('change', onChange);
-      dropzone.removeEventListener('dragover', onDragOver);
-      dropzone.removeEventListener('drop', onDrop);
+      document.removeEventListener('dragover', onDragOver);
+      document.removeEventListener('drop', onDrop);
     },
   };
 }
