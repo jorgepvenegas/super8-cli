@@ -1,4 +1,5 @@
 import './styles.css';
+import { initDeployBadge } from './ui/deploy-badge';
 
 /** Keeps the first file chosen or dropped before the studio is ready, so it is not lost. */
 function captureEarlyFile(): { file: () => File | undefined; stop: () => void } {
@@ -30,6 +31,7 @@ function captureEarlyFile(): { file: () => File | undefined; stop: () => void } 
 
 // The engine and studio load on demand so the first paint does not wait for them (L7).
 async function start(): Promise<void> {
+  initDeployBadge(__BUILD_TIME__);
   const capture = captureEarlyFile();
   const [{ findMissingFeatures }, { engine }, { mountStudio }] = await Promise.all([
     import('./engine/support'),

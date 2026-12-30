@@ -204,6 +204,7 @@ The studio is live at [super8-studio.pages.dev](https://super8-studio.pages.dev)
 
 - Root directory `web`, build command `npm run build`, build output directory `dist`, production branch `main`, framework preset `None`.
 - Every push to `main` redeploys production, and every push to another branch gets its own preview URL. Cloudflare reads the Node version from `web/.node-version`.
+- The header shows the build timestamp of the deployed bundle as the latest deployment time (`__BUILD_TIME__` baked by Vite); it needs no runtime request.
 
 To recreate the project from scratch, open Workers & Pages → Create → Pages → Connect to Git in the Cloudflare dashboard, pick this repository, and use those settings.
 
