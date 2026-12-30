@@ -84,17 +84,12 @@
         type="file"
         accept="video/*,.mp4,.mov,.mkv,.webm,.m4v"
         class="sr-only"
+        tabindex="-1"
         aria-label="Choose a local video file"
       />
 
       <section id="upload-section" class="upload-section" aria-label="Upload local video clip">
-        <div
-          id="upload-dropzone"
-          class="upload-dropzone"
-          role="button"
-          tabindex="0"
-          aria-describedby="upload-hint"
-        >
+        <div id="upload-dropzone" class="upload-dropzone">
           <div class="dropzone-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <rect
@@ -122,11 +117,16 @@
             uploaded.
           </p>
           <div class="dropzone-actions">
-            <button id="choose-file-btn" type="button" class="btn btn-primary">
+            <button
+              id="choose-file-btn"
+              type="button"
+              class="btn btn-primary"
+              aria-describedby="upload-hint"
+            >
               Choose Video File
             </button>
           </div>
-          <p id="upload-status" class="upload-status" aria-live="polite" hidden></p>
+          <p id="upload-status" class="upload-status" role="status" aria-live="polite" hidden></p>
         </div>
       </section>
 
@@ -142,6 +142,7 @@
                   class="tab-btn is-active"
                   aria-selected="true"
                   aria-controls="panel-still"
+                  tabindex="0"
                   data-tab="still"
                 >
                   Before / After Still
@@ -153,6 +154,7 @@
                   class="tab-btn"
                   aria-selected="false"
                   aria-controls="panel-clip"
+                  tabindex="-1"
                   data-tab="clip"
                 >
                   Short Preview Clip
@@ -213,6 +215,7 @@
                     max="0"
                     step="0.05"
                     value="0"
+                    aria-valuetext="00:00.00 of 00:00.00"
                     disabled
                   />
                 </div>
@@ -222,7 +225,15 @@
                     <label for="split-slider">Before / After Split</label>
                     <span id="split-readout" class="mono-badge">50%</span>
                   </div>
-                  <input id="split-slider" type="range" min="0" max="100" step="1" value="50" />
+                  <input
+                    id="split-slider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="50"
+                    aria-valuetext="50%"
+                  />
                 </div>
               </div>
             </div>
@@ -238,6 +249,7 @@
                 <video
                   id="preview-video"
                   class="preview-video"
+                  aria-label="Super 8 preview clip"
                   controls
                   playsinline
                   preload="metadata"
@@ -287,7 +299,10 @@
                   </button>
                 </div>
               </div>
-              <p id="preview-clip-meta" class="helper-text" role="status" aria-live="polite"></p>
+              <p class="helper-text">
+                <span id="preview-clip-meta" role="status" aria-live="polite" tabindex="-1"></span
+                ><span id="preview-clip-percent" aria-hidden="true"></span>
+              </p>
               <a
                 id="download-preview"
                 class="btn btn-secondary btn-sm"
@@ -330,10 +345,17 @@
               <div class="slider-label-row">
                 <label for="fps-input">Frame Rate (fps)</label>
                 <div class="pill-group" role="group" aria-label="Common Super 8 frame rates">
-                  <button type="button" class="pill-btn is-active" data-fps-preset="18">
+                  <button
+                    type="button"
+                    class="pill-btn is-active"
+                    aria-pressed="true"
+                    data-fps-preset="18"
+                  >
                     18 fps
                   </button>
-                  <button type="button" class="pill-btn" data-fps-preset="24">24 fps</button>
+                  <button type="button" class="pill-btn" aria-pressed="false" data-fps-preset="24">
+                    24 fps
+                  </button>
                 </div>
               </div>
               <input id="fps-input" type="number" min="1" max="120" step="1" value="18" />
@@ -344,7 +366,7 @@
                 <label for="grain-slider">Film Grain</label>
                 <span id="grain-value" class="mono-badge">1.00</span>
               </div>
-              <input id="grain-slider" type="range" step="0.05" />
+              <input id="grain-slider" type="range" step="0.05" aria-valuetext="1.00" />
             </div>
 
             <div class="control-group">
@@ -352,8 +374,14 @@
                 <label for="wear-slider">Film Wear</label>
                 <span id="wear-value" class="mono-badge">0.00</span>
               </div>
-              <input id="wear-slider" type="range" step="0.05" />
-              <p class="helper-text">
+              <input
+                id="wear-slider"
+                type="range"
+                step="0.05"
+                aria-valuetext="0.00"
+                aria-describedby="wear-hint"
+              />
+              <p id="wear-hint" class="helper-text">
                 Sparse procedural dust specks and vertical scratches (0.00 = off).
               </p>
             </div>
@@ -379,14 +407,14 @@
                 <span class="helper-text">Rounded 4:3 aperture with left perforation</span>
               </label>
               <label class="switch">
-                <input id="border-toggle" type="checkbox" checked />
+                <input id="border-toggle" type="checkbox" role="switch" checked />
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
 
             <div class="control-group">
               <label for="audio-select">Audio Treatment</label>
-              <select id="audio-select"></select>
+              <select id="audio-select" aria-describedby="audio-hint"></select>
               <p id="audio-hint" class="helper-text" hidden>
                 Source clip has no audio track; rendered output will be silent.
               </p>
@@ -407,8 +435,10 @@
               hidden
               aria-label="Export progress"
             ></progress>
-            <p id="render-status-text" class="render-status-text" role="status" aria-live="polite">
-              Ready to export the full Super 8 MP4.
+            <p class="render-status-text">
+              <span id="render-status-text" role="status" aria-live="polite"
+                >Ready to export the full Super 8 MP4.</span
+              ><span id="render-percent" aria-hidden="true"></span>
             </p>
             <p id="audio-note" class="helper-text" role="status" aria-live="polite"></p>
             <div class="export-actions">

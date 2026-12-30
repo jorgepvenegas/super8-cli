@@ -16,23 +16,66 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function syncCardTabStops(): void {
+  const cards = [...$('stock-cards').querySelectorAll<HTMLElement>('.stock-card')];
+  const visible = cards.filter((card) => !card.hidden);
+  const target = visible.find((card) => card.getAttribute('aria-checked') === 'true') ?? visible[0];
+  for (const card of cards) card.tabIndex = card === target ? 0 : -1;
+}
+
 function syncSelection(): void {
   for (const card of $('stock-cards').querySelectorAll<HTMLElement>('.stock-card')) {
     const selected = card.dataset.stock === state.options.stock;
     card.classList.toggle('is-selected', selected);
     card.setAttribute('aria-checked', String(selected));
   }
+  syncCardTabStops();
 }
 
 function syncDecadeFilter(): void {
-  for (const pill of $('decade-filter').querySelectorAll<HTMLElement>('.pill-btn')) {
-    const active = pill.dataset.decade === activeDecade;
+  const pills = [...$('decade-filter').querySelectorAll<HTMLElement>('.pill-btn')];
+  const activePill = pills.find((pill) => pill.dataset.decade === activeDecade);
+  for (const pill of pills) {
+    const active = pill === activePill;
     pill.classList.toggle('is-active', active);
     pill.setAttribute('aria-checked', String(active));
+    pill.tabIndex = active ? 0 : -1;
   }
   for (const card of $('stock-cards').querySelectorAll<HTMLElement>('.stock-card')) {
     card.hidden = activeDecade !== 'all' && card.dataset.decade !== activeDecade;
   }
+  syncCardTabStops();
+}
+
+/** Arrow/Home/End navigation shared by the two radio groups. */
+function moveRadio(
+  items: HTMLElement[],
+  current: HTMLElement,
+  event: KeyboardEvent,
+  activate: (item: HTMLElement) => void,
+): void {
+  const steps: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  const step = steps[event.key];
+  if (step === undefined && event.key !== 'Home' && event.key !== 'End') return;
+  const index = items.indexOf(current);
+  if (index < 0 || items.length === 0) return;
+  event.preventDefault();
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? items.length - 1
+        : (index + step + items.length) % items.length;
+  const target = items[next];
+  if (!target) return;
+  target.focus();
+  activate(target);
+}
+
+function selectStock(stock: string): void {
+  if (state.options.stock === stock) return;
+  state.options.stock = stock;
+  emit('options');
 }
 
 /** Shows every stock again, as Reset Defaults does so the default stock cannot stay hidden. */
@@ -66,30 +109,43 @@ export function initStocks(): void {
     );
     const body = element('span', 'stock-card-body');
     body.append(header, element('span', 'stock-card-desc', preset.description));
-    card.append(swatch, body);
-    card.addEventListener('click', () => {
-      if (state.options.stock === preset.stock) return;
-      state.options.stock = preset.stock;
-      emit('options');
-    });
+    const check = element('span', 'stock-card-check', '✓');
+    check.setAttribute('aria-hidden', 'true');
+    card.append(swatch, body, check);
+    card.addEventListener('click', () => selectStock(preset.stock));
     return card;
   });
   $('stock-cards').replaceChildren(...cards);
+  $('stock-cards').addEventListener('keydown', (event) => {
+    const card = (event.target as HTMLElement).closest<HTMLElement>('.stock-card');
+    if (!card) return;
+    const visible = cards.filter((item) => !item.hidden);
+    moveRadio(visible, card, event, (target) => {
+      selectStock((target as HTMLElement).dataset.stock ?? '');
+    });
+  });
 
   const decades = ['all', ...new Set(stocks.map((preset) => preset.decade))];
-  $('decade-filter').replaceChildren(
-    ...decades.map((decade) => {
-      const pill = element('button', 'pill-btn', decade === 'all' ? 'All' : decade);
-      pill.type = 'button';
-      pill.setAttribute('role', 'radio');
-      pill.dataset.decade = decade;
-      pill.addEventListener('click', () => {
-        activeDecade = decade;
-        syncDecadeFilter();
-      });
-      return pill;
-    }),
-  );
+  const pills = decades.map((decade) => {
+    const pill = element('button', 'pill-btn', decade === 'all' ? 'All' : decade);
+    pill.type = 'button';
+    pill.setAttribute('role', 'radio');
+    pill.dataset.decade = decade;
+    pill.addEventListener('click', () => {
+      activeDecade = decade;
+      syncDecadeFilter();
+    });
+    return pill;
+  });
+  $('decade-filter').replaceChildren(...pills);
+  $('decade-filter').addEventListener('keydown', (event) => {
+    const pill = (event.target as HTMLElement).closest<HTMLElement>('.pill-btn');
+    if (!pill) return;
+    moveRadio(pills, pill, event, (target) => {
+      activeDecade = (target as HTMLElement).dataset.decade ?? 'all';
+      syncDecadeFilter();
+    });
+  });
   on('options', syncSelection);
   syncSelection();
   syncDecadeFilter();

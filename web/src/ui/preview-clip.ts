@@ -15,6 +15,7 @@ function reset(): void {
   video.hidden = true;
   $('preview-clip-empty').hidden = false;
   $('preview-clip-meta').textContent = '';
+  $('preview-clip-percent').textContent = '';
   $('download-preview').hidden = true;
 }
 
@@ -32,22 +33,35 @@ async function render(): Promise<void> {
   );
   const seconds = Number($<HTMLInputElement>('preview-duration').value);
   const meta = $('preview-clip-meta');
+  const percent = $('preview-clip-percent');
+  const button = $<HTMLButtonElement>('render-preview-btn');
+  const focusWasOnButton = document.activeElement === button;
+  // The button disables while busy, which would drop focus to the document body.
+  if (focusWasOnButton) meta.focus();
+  let lastText = '';
+  const setText = (text: string) => {
+    if (text === lastText) return;
+    lastText = text;
+    meta.textContent = text;
+  };
   clearError();
   state.busy = true;
   emit('busy');
-  $<HTMLButtonElement>('render-preview-btn').textContent = 'Rendering Preview…';
-  meta.textContent = 'Rendering the preview clip…';
+  button.textContent = 'Rendering Preview…';
+  percent.textContent = '';
+  setText('Rendering the preview clip…');
   try {
     const { blob, audioNote } = await renderVideo(
       clip.file,
       { ...state.options, previewStart: start, previewSeconds: seconds },
       ({ phase, fraction }) => {
-        meta.textContent =
-          phase === 'video'
-            ? `Rendering the preview clip… ${Math.round(fraction * 100)}%`
-            : phase === 'audio'
-              ? 'Preparing audio…'
-              : 'Finishing the preview clip…';
+        if (phase === 'video') {
+          setText('Rendering the preview clip…');
+          percent.textContent = ` ${Math.round(fraction * 100)}%`;
+        } else {
+          percent.textContent = '';
+          setText(phase === 'audio' ? 'Preparing audio…' : 'Finishing the preview clip…');
+        }
       },
     );
     reset();
@@ -61,11 +75,14 @@ async function render(): Promise<void> {
     meta.textContent = `Preview ready: ${seconds.toFixed(1)} s from ${start.toFixed(1)} s.${audioNote ? ` ${audioNote}` : ''}`;
   } catch (error) {
     meta.textContent = '';
+    percent.textContent = '';
     if (!isAbort(error)) showError(`Could not render the preview clip: ${errorText(error)}`);
   } finally {
     state.busy = false;
     emit('busy');
-    $<HTMLButtonElement>('render-preview-btn').textContent = 'Render Preview Clip';
+    button.textContent = 'Render Preview Clip';
+    // Only take focus back if it is still where this function left it.
+    if (focusWasOnButton && document.activeElement === meta) button.focus();
   }
 }
 
@@ -74,8 +91,11 @@ export function initPreviewClip(): void {
   duration.min = String(DURATION.min);
   duration.max = String(DURATION.max);
   duration.value = String(DURATION.initial);
-  const readout = () =>
-    ($('preview-duration-readout').textContent = `${Number(duration.value).toFixed(1)}s`);
+  const readout = () => {
+    const seconds = Number(duration.value).toFixed(1);
+    $('preview-duration-readout').textContent = `${seconds}s`;
+    duration.setAttribute('aria-valuetext', `${seconds} seconds`);
+  };
   duration.addEventListener('input', readout);
   readout();
   $('sync-preview-start-btn').addEventListener('click', () => {

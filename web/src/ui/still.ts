@@ -6,11 +6,12 @@ const DEBOUNCE_MS = 80;
 let timer: number | undefined;
 let requestSeq = 0;
 
-function paint(id: string, bitmap: ImageBitmap): void {
+function paint(id: string, bitmap: ImageBitmap, label: string): void {
   const canvas = $<HTMLCanvasElement>(id);
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+  canvas.setAttribute('aria-label', label);
   bitmap.close();
 }
 
@@ -18,7 +19,11 @@ async function refresh(): Promise<void> {
   const clip = state.clip;
   if (!clip) return;
   const seq = ++requestSeq;
-  $('still-loading').hidden = false;
+  const loading = $('still-loading');
+  // Keep fast scrubs from flashing and re-announcing the loading status.
+  const showLoading = window.setTimeout(() => {
+    if (seq === requestSeq) loading.hidden = false;
+  }, 150);
   try {
     const frames = await clip.preview.frameAt(state.timestamp, state.options);
     if (!frames) return; // a newer request replaced this one
@@ -27,15 +32,17 @@ async function refresh(): Promise<void> {
       frames.original.close();
       return;
     }
-    paint('styled-frame', frames.styled);
-    paint('original-frame', frames.original);
+    const at = formatTime(state.timestamp);
+    paint('styled-frame', frames.styled, `Super 8 styled video frame at ${at}`);
+    paint('original-frame', frames.original, `Original video frame at ${at}`);
     $('still-stage').classList.add('is-ready');
     $('still-empty-note').hidden = true;
     clearError();
   } catch (error) {
     showError(`Could not draw the preview frame: ${errorText(error)}`);
   } finally {
-    if (seq === requestSeq) $('still-loading').hidden = true;
+    window.clearTimeout(showLoading);
+    if (seq === requestSeq) loading.hidden = true;
   }
 }
 
@@ -48,12 +55,18 @@ function schedule(): void {
 function updateTimestampReadout(): void {
   const duration = state.clip?.info.duration ?? 0;
   $('timestamp-readout').textContent = `${formatTime(state.timestamp)} / ${formatTime(duration)}`;
+  $('timestamp-slider').setAttribute(
+    'aria-valuetext',
+    `${formatTime(state.timestamp)} of ${formatTime(duration)}`,
+  );
 }
 
 function setSplit(percent: number): void {
   const clamped = Math.round(clamp(percent, 0, 100));
   $('still-stage').style.setProperty('--split', `${clamped}%`);
-  $<HTMLInputElement>('split-slider').value = String(clamped);
+  const slider = $<HTMLInputElement>('split-slider');
+  slider.value = String(clamped);
+  slider.setAttribute('aria-valuetext', `${clamped}%`);
   $('split-readout').textContent = `${clamped}%`;
 }
 
@@ -86,18 +99,47 @@ function switchTab(name: 'still' | 'clip'): void {
     ['tab-still', isStill],
     ['tab-clip', !isStill],
   ] as const) {
-    $(id).classList.toggle('is-active', active);
-    $(id).setAttribute('aria-selected', String(active));
+    const tab = $(id);
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
   }
   $('panel-still').hidden = !isStill;
   $('panel-clip').hidden = isStill;
 }
 
+function wireTabs(): void {
+  const tabs = [
+    ['tab-still', 'still'],
+    ['tab-clip', 'clip'],
+  ] as const;
+  for (const [id, name] of tabs) {
+    $(id).addEventListener('click', () => switchTab(name));
+    $(id).addEventListener('keydown', (event) => {
+      const index = tabs.findIndex(([tabId]) => tabId === id);
+      const next =
+        event.key === 'ArrowRight'
+          ? (index + 1) % tabs.length
+          : event.key === 'ArrowLeft'
+            ? (index - 1 + tabs.length) % tabs.length
+            : event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? tabs.length - 1
+                : null;
+      if (next === null) return;
+      event.preventDefault();
+      const [nextId, nextName] = tabs[next]!;
+      switchTab(nextName);
+      $(nextId).focus();
+    });
+  }
+}
+
 export function initStill(): void {
   wireSplitDrag();
   setSplit(50);
-  $('tab-still').addEventListener('click', () => switchTab('still'));
-  $('tab-clip').addEventListener('click', () => switchTab('clip'));
+  wireTabs();
   $<HTMLInputElement>('split-slider').addEventListener('input', (event) =>
     setSplit(Number((event.target as HTMLInputElement).value)),
   );

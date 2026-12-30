@@ -28,11 +28,17 @@ function syncControls(): void {
   const { options } = state;
   $<HTMLInputElement>('fps-input').value = String(options.fps);
   for (const button of document.querySelectorAll<HTMLElement>('[data-fps-preset]')) {
-    button.classList.toggle('is-active', Number(button.dataset.fpsPreset) === options.fps);
+    const active = Number(button.dataset.fpsPreset) === options.fps;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
   }
-  $<HTMLInputElement>('grain-slider').value = String(options.grain);
+  const grain = $<HTMLInputElement>('grain-slider');
+  grain.value = String(options.grain);
+  grain.setAttribute('aria-valuetext', options.grain.toFixed(2));
   $('grain-value').textContent = options.grain.toFixed(2);
-  $<HTMLInputElement>('wear-slider').value = String(options.wear);
+  const wear = $<HTMLInputElement>('wear-slider');
+  wear.value = String(options.wear);
+  wear.setAttribute('aria-valuetext', options.wear.toFixed(2));
   $('wear-value').textContent = options.wear.toFixed(2);
   $<HTMLSelectElement>('splice-flash-select').value = options.spliceFlash;
   $<HTMLSelectElement>('resolution-select').value = options.resolution;
