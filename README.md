@@ -200,20 +200,19 @@ npm run dev
 
 ### Deploy to Cloudflare Pages
 
-The studio is a static site, so Cloudflare Pages builds and hosts it straight from GitHub. Connect the repository once:
+The studio is live at [super8-studio.pages.dev](https://super8-studio.pages.dev). The Cloudflare Pages project `super8-studio` is connected to this GitHub repository and builds `web/` automatically:
 
-1. In the Cloudflare dashboard, open Workers & Pages, then Create, then Pages, then Connect to Git, and pick this repository.
-2. Use these settings: framework preset `None`, root directory `web`, build command `npm run build`, build output directory `dist`, production branch `main`.
-3. Save and deploy. The first build gives you a `PROJECT.pages.dev` URL (PROJECT is the name you chose).
+- Root directory `web`, build command `npm run build`, build output directory `dist`, production branch `main`, framework preset `None`.
+- Every push to `main` redeploys production, and every push to another branch gets its own preview URL. Cloudflare reads the Node version from `web/.node-version`.
 
-After that, every push to `main` redeploys production, and every push to another branch gets its own preview URL. Cloudflare reads the Node version from `web/.node-version`.
+To recreate the project from scratch, open Workers & Pages → Create → Pages → Connect to Git in the Cloudflare dashboard, pick this repository, and use those settings.
 
 `web/public/_headers` is copied into `dist/` by the build. Cloudflare applies it to set the Content-Security-Policy (the same policy as the meta tag in `web/index.html`, plus `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`, and long-lived immutable caching for the hashed files under `/assets/`. The meta tag stays so other static hosts keep the same protection. A unit test fails if the two policies drift apart.
 
 To check the live headers:
 
 ```bash
-curl -sI https://PROJECT.pages.dev/
+curl -sI https://super8-studio.pages.dev/
 ```
 
 The response should include `content-security-policy` and `x-content-type-options: nosniff`.
