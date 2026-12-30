@@ -1,3 +1,4 @@
+import { getPreset } from '../engine/presets';
 import { $, clamp, clearError, errorText, formatTime, showError } from './dom';
 import { emit, on, state } from './state';
 
@@ -5,6 +6,7 @@ const DEBOUNCE_MS = 80;
 
 let timer: number | undefined;
 let requestSeq = 0;
+let previewPanelVisible = true;
 
 function paint(id: string, bitmap: ImageBitmap, label: string): void {
   const canvas = $<HTMLCanvasElement>(id);
@@ -13,6 +15,32 @@ function paint(id: string, bitmap: ImageBitmap, label: string): void {
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
   canvas.setAttribute('aria-label', label);
   bitmap.close();
+}
+
+function paintMiniFrame(): void {
+  const styled = $<HTMLCanvasElement>('styled-frame');
+  const mini = $<HTMLCanvasElement>('mini-frame');
+  if (styled.width === 0 || styled.height === 0) return;
+  const height = 104;
+  const width = Math.max(1, Math.round(height * (styled.width / styled.height)));
+  if (mini.width !== width || mini.height !== height) {
+    mini.width = width;
+    mini.height = height;
+  }
+  mini.getContext('2d')?.drawImage(styled, 0, 0, width, height);
+  const name = getPreset(state.options.stock).name;
+  $('mini-stock').textContent = name;
+  $('mini-preview').setAttribute('aria-label', `Back to preview, current look: ${name}`);
+}
+
+function updateMiniPreview(): void {
+  const show =
+    window.matchMedia('(max-width: 980px)').matches &&
+    state.clip !== null &&
+    !$('panel-still').hidden &&
+    $('still-stage').classList.contains('is-ready') &&
+    !previewPanelVisible;
+  $('mini-preview').hidden = !show;
 }
 
 async function refresh(): Promise<void> {
@@ -35,8 +63,10 @@ async function refresh(): Promise<void> {
     const at = formatTime(state.timestamp);
     paint('styled-frame', frames.styled, `Super 8 styled video frame at ${at}`);
     paint('original-frame', frames.original, `Original video frame at ${at}`);
+    paintMiniFrame();
     $('still-stage').classList.add('is-ready');
     $('still-empty-note').hidden = true;
+    updateMiniPreview();
     clearError();
   } catch (error) {
     showError(`Could not draw the preview frame: ${errorText(error)}`);
@@ -106,6 +136,7 @@ function switchTab(name: 'still' | 'clip'): void {
   }
   $('panel-still').hidden = !isStill;
   $('panel-clip').hidden = isStill;
+  updateMiniPreview();
 }
 
 function wireTabs(): void {
@@ -140,6 +171,20 @@ export function initStill(): void {
   wireSplitDrag();
   setSplit(50);
   wireTabs();
+  $('mini-preview').addEventListener('click', () => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector('.viewport-panel')
+      ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    $('tab-still').focus({ preventScroll: true });
+  });
+  new IntersectionObserver((entries) => {
+    const entry = entries[0];
+    if (!entry) return;
+    previewPanelVisible = entry.isIntersecting;
+    updateMiniPreview();
+  }).observe(document.querySelector('.viewport-panel')!);
+  updateMiniPreview();
   $<HTMLInputElement>('split-slider').addEventListener('input', (event) =>
     setSplit(Number((event.target as HTMLInputElement).value)),
   );
@@ -165,6 +210,7 @@ export function initStill(): void {
     $('still-empty-note').hidden = false;
     $('still-loading').hidden = true;
     updateTimestampReadout();
+    updateMiniPreview();
     schedule();
   });
 }

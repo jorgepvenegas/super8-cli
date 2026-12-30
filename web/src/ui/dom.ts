@@ -37,6 +37,8 @@ export function showError(message: string): void {
   }
   $('error-message').textContent = message;
   banner.hidden = false;
+  // A failure while scrolled into the controls must not leave the banner off-screen.
+  if (banner.getBoundingClientRect().top < 0) banner.scrollIntoView({ block: 'nearest' });
 }
 
 export function clearError(): void {
